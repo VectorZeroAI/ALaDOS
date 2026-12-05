@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 
 import os
+from collections.abc import Iterable, Sequence
 from traceback import format_exception
 from typing import (
     Any,
-    Iterable,
     Literal,
     LiteralString,
-    Sequence,
     overload,
 )
 
@@ -22,13 +21,17 @@ from ..types import ReferenceTo
 class NoValue(RuntimeError):
     def __init__(self, *error: str):
         self.error = error
+
     def __str__(self) -> str:
         return str(self.error)
 
+
 class Conn(psycopg.Connection):
-    def execute_fetchval(self, querry: SQL|LiteralString, params: Sequence = []) -> Any: 
+    def execute_fetchval(
+        self, querry: SQL | LiteralString, params: Sequence = []
+    ) -> Any:
         """
-        Executes the querry and fetches a value, then returns the value. 
+        Executes the querry and fetches a value, then returns the value.
         !!! Raises a RuntimeError if no answer was returned !!!
         """
         tuple_row = self.execute(querry, params).fetchone()
@@ -43,19 +46,37 @@ class Conn(psycopg.Connection):
                 Dont touch, its uselles but just dont. 
                 """
                 try:
-                    return list(tuple_row)[0]
-                except Exception as e2:
-                    raise NoValue(f"returned tuple row doesnt have any items, returned shape {tuple_row}, tuple_row[0] failed with KeyError {e}.",f"REcovery failed due to {e2}, idea of recovery was to extract the through list() on the result and then [0].")
+                    return list(tuple_row)[0]  # noqa: RUF015
+                except Exception as e2:  # noqa: BLE001
+                    raise NoValue(
+                        f"returned tuple row doesnt have any items, returned shape {tuple_row}, tuple_row[0] failed with KeyError {e}.",
+                        f"REcovery failed due to {e2}, idea of recovery was to extract the through list() on the result and then [0].",
+                    )
         else:
             raise RuntimeError("Database returned no answer to the querry!")
 
     @overload
-    def executemany(self, querry: SQL|LiteralString, params_seq: Sequence[Sequence], returning: Literal[True]) -> list[TupleRow]: ...
+    def executemany(
+        self,
+        querry: SQL | LiteralString,
+        params_seq: Sequence[Sequence],
+        returning: Literal[True],
+    ) -> list[TupleRow]: ...
 
     @overload
-    def executemany(self, querry: SQL|LiteralString, params_seq: Sequence[Sequence], returning: Literal[False]) -> None: ...
+    def executemany(
+        self,
+        querry: SQL | LiteralString,
+        params_seq: Sequence[Sequence],
+        returning: Literal[False],
+    ) -> None: ...
 
-    def executemany(self, querry: SQL|LiteralString, params_seq: Sequence[Sequence], returning: bool = False) -> None|Any:
+    def executemany(
+        self,
+        querry: SQL | LiteralString,
+        params_seq: Sequence[Sequence],
+        returning: bool = False,
+    ) -> None | Any:
         with self.cursor() as cur:
             cur.executemany(querry, params_seq, returning=returning)
             if returning:
@@ -66,12 +87,10 @@ class Conn(psycopg.Connection):
             else:
                 return None
 
-
-
     def coearse(self, item: Iterable[str]) -> tuple[list[int], list[str]]:
         """
         Tries to coerse the string into an int,
-        which is defined edge case and is supposed to be handled that way. 
+        which is defined edge case and is supposed to be handled that way.
 
         "120947" -> 120947
         """
@@ -93,35 +112,37 @@ class Conn(psycopg.Connection):
 
         return (coearsed, item_list)
 
-
-
     def batch_resolve_names(self, names: list[str]) -> list[int]:
         """
-        Bypasses resolve_name, insdead goes directly to source. 
+        Bypasses resolve_name, insdead goes directly to source.
         """
-        addrs_fetch: list[tuple[int]] = self.execute("""
+        addrs_fetch: list[tuple[int]] = self.execute(
+            """
         SELECT n.addr
         FROM unnest(%s::TEXT[]) WITH ORDINALITY AS q(name, pos)
             JOIN names n ON q.name = n.name
         ORDER BY q.pos;
-                          """, (names,)).fetchall()
+                          """,
+            (names,),
+        ).fetchall()
 
         addrs: list[int] = [a[0] for a in addrs_fetch]
 
         if len(names) > len(addrs):
-            raise RuntimeError("Some names could not be resolved! Double check names correctness.")
+            raise RuntimeError(
+                "Some names could not be resolved! Double check names correctness."
+            )
 
         return addrs
 
-
-    def resolve_to_addr(self, item: ReferenceTo|str) -> ReferenceTo:
+    def resolve_to_addr(self, item: ReferenceTo | str) -> ReferenceTo:
         """
         Tries to resolve an items name if its name.
         Always returns address, raises RuntimeError if no address found.
 
         EDGE CASE:
             if its string coersed address, basically "183475203".
-            
+
             This funcion DOES TRY TO COERSE, and the numeric only names are NOT ALLOWED.
             It is enforced at DB level that numbers only are not a valid name and are thus treated as address.
         """
@@ -134,18 +155,22 @@ class Conn(psycopg.Connection):
                 return self.execute_fetchval("SELECT resolve_name(%s);", (item,))
 
             except Exception as e:
-                log_json({
-                    'type': 'util',
-                    'subtype': 'name_resolver',
-                    'status': 'fatal',
-                    'error': str(e),
-                    'traceback': str(format_exception(e))
-                })
+                log_json(
+                    {
+                        "type": "util",
+                        "subtype": "name_resolver",
+                        "status": "fatal",
+                        "error": str(e),
+                        "traceback": str(format_exception(e)),
+                    }
+                )
                 raise RuntimeError(f"resolution failed due to {e}")
 
         return item
 
-    def resolve_to_addrs(self, names_and_addrs: Iterable[ReferenceTo|str]) -> list[ReferenceTo]:
+    def resolve_to_addrs(
+        self, names_and_addrs: Iterable[ReferenceTo | str]
+    ) -> list[ReferenceTo]:
         """
         Resolved the the strings of a list into the numeric addressess.
         Raises RuntimeError if a name couldnt be resolved.
@@ -162,15 +187,19 @@ class Conn(psycopg.Connection):
         try:
             coerse, rest = self.coearse(rest)
             resolved = self.batch_resolve_names(rest)
-        except Exception as e:
-            log_json({
-                'type': 'util',
-                'subtype': 'name_resolver',
-                'status': 'fatal',
-                'error': str(e),
-                'traceback': str(format_exception(e))
-            })
-            raise RuntimeError(f"Resolution failed with error {e}, because resolve_name somehow let an None through, or something was wrong upstream")
+        except Exception as e:  # noqa: BLE001
+            log_json(
+                {
+                    "type": "util",
+                    "subtype": "name_resolver",
+                    "status": "fatal",
+                    "error": str(e),
+                    "traceback": str(format_exception(e)),
+                }
+            )
+            raise RuntimeError(
+                f"Resolution failed with error {e}, because resolve_name somehow let an None through, or something was wrong upstream"
+            )
 
         all: list[ReferenceTo] = []
         all.extend(were)
@@ -178,26 +207,30 @@ class Conn(psycopg.Connection):
         all.extend(resolved)
 
         return all
-        
 
-
-    def resolve_self(self, slave_addr: ReferenceTo, names_and_addrs: Sequence[str|ReferenceTo]) -> list[str|ReferenceTo]:
+    def resolve_self(
+        self, slave_addr: ReferenceTo, names_and_addrs: Sequence[str | ReferenceTo]
+    ) -> list[str | ReferenceTo]:
         """
         Resolved the "self" string in the input list to the slaves result address, slave address required.
         Later possibly will be expanded to include self_master as well.
 
         Resolves the slaves result addr automatically from the given addr.
         """
-        result_addr = self.execute_fetchval("SELECT result_addr FROM slaves WHERE addr = %s", (slave_addr,))
+        result_addr = self.execute_fetchval(
+            "SELECT result_addr FROM slaves WHERE addr = %s", (slave_addr,)
+        )
 
         names_and_addrs = list(names_and_addrs)
         for i in range(len(names_and_addrs)):
             if names_and_addrs[i] == "self":
                 names_and_addrs[i] = result_addr
-        
+
         return names_and_addrs
 
-    def resolve_id_to_name_and_addr(self, id: ReferenceTo|str) -> tuple[str, ReferenceTo]:
+    def resolve_id_to_name_and_addr(
+        self, id: ReferenceTo | str
+    ) -> tuple[str, ReferenceTo]:
         """
         Resolves the id to the name and to the address.
 
@@ -205,16 +238,19 @@ class Conn(psycopg.Connection):
         """
         if isinstance(id, int):
             addr = id
-            name = self.execute_fetchval("""
+            name = self.execute_fetchval(
+                """
             SELECT COALESCE((SELECT name FROM names WHERE addr = %s LIMIT 1), 'NoName');
-                                         """, (addr,))
+                                         """,
+                (addr,),
+            )
         else:
             name = id
             addr = self.resolve_to_addr(name)
         return (name, addr)
 
 
-def conn_factory(db_name: str|None = None) -> Conn:
+def conn_factory(db_name: str | None = None) -> Conn:
     """
     The factory function for connecting to the database.
     Credentials are hardcoded, because the application sets the DB up internally,
@@ -235,33 +271,34 @@ def register_all_the_composite_types(conn: Conn) -> Conn:
     rmt_node_info = composite.CompositeInfo.fetch(conn, "rmt_node")
     assert rmt_node_info is not None
     RmtNodeClass = composite.register_composite(rmt_node_info)
-    conn.RmtNodeClass = RmtNodeClass # pyright: ignore
+    conn.RmtNodeClass = RmtNodeClass  # pyright: ignore
     return conn
 
-def conn_factory_raw(db_name: str|None = None) -> Conn:
+
+def conn_factory_raw(db_name: str | None = None) -> Conn:
 
     db_name = db_name or os.environ.get("ALADOS_DB_NAME", "alados")
 
     conn = Conn.connect(
-        #host='/data/data/com.termux/files/usr/tmp',
-        host='127.0.0.1',
+        # host='/data/data/com.termux/files/usr/tmp',
+        host="127.0.0.1",
         dbname=db_name,
     )
     conn.autocommit = True
     return conn
 
 
-async def async_conn_factory_raw(db_name: str|None = None) -> psycopg.AsyncConnection:
+async def async_conn_factory_raw(db_name: str | None = None) -> psycopg.AsyncConnection:
     db_name = db_name or os.environ.get("ALADOS_DB_NAME", "alados")
 
     conn = await psycopg.AsyncConnection.connect(
-        #host='/data/data/com.termux/files/usr/tmp',
-        host='127.0.0.1',
-        dbname = db_name
+        # host='/data/data/com.termux/files/usr/tmp',
+        host="127.0.0.1",
+        dbname=db_name,
     )
     await conn.set_autocommit(True)
 
     return conn
 
 
-from .logger import log_json # noqa F402
+from .logger import log_json  # noqa F402

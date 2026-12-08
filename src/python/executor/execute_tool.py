@@ -52,7 +52,7 @@ When calling tools you must follow this instruction format:
 ]
 """
 
-for i in get_args(SlaveScope_): # TODO : Maybe make this a bit nicer, IDK, maybe
+for i in get_args(SlaveScope_):  # TODO : Maybe make this a bit nicer, IDK, maybe
     HEADERS_REGISTRY[i] = TOOL_USAGE_INSTRUCTION
 
 # Pattern matches:
@@ -60,60 +60,65 @@ for i in get_args(SlaveScope_): # TODO : Maybe make this a bit nicer, IDK, maybe
 # - the parameter itself: _master_addr: <type>
 # - optional default value like = ...
 # - optional trailing comma if it was the last param
-pattern = r'(?:,\s*)?_meta\s*:\s*[^,=)]+(?:\s*=\s*[^,)]+)?(?:,\s*)?'
+pattern = r"(?:,\s*)?_meta\s*:\s*[^,=)]+(?:\s*=\s*[^,)]+)?(?:,\s*)?"
+
 
 def remove_master_addr_param(signature_str: str) -> str:
-    tmp = re.sub(pattern, '', signature_str).strip()
+    tmp = re.sub(pattern, "", signature_str).strip()
     return tmp
 
 
-def _construct_header(func: Callable, name: str|None = None) -> str:
+def _construct_header(func: Callable, name: str | None = None) -> str:
     signature = inspect.signature(func)
     signature_str = name or func.__name__
     signature_str = signature_str + str(signature)
     signature_str = remove_master_addr_param(signature_str)
-    signature_str = "\n".join((signature_str, (func.__doc__ or "No description provided")))
+    signature_str = "\n".join(
+        (signature_str, (func.__doc__ or "No description provided"))
+    )
     return signature_str
 
-P = ParamSpec('P')
-R = TypeVar('R')
+
+P = ParamSpec("P")
+R = TypeVar("R")
 
 
-def register_tool(name: str|None = None, scope: SlaveScopesList = ['general']):
+def register_tool(name: str | None = None, scope: SlaveScopesList = ["general"]):
     def decorator(func: Callable[P, R]) -> Callable[P, R]:
         SYSCALL_REGISTRY[name or func.__name__] = func
         header = _construct_header(func, name)
         for i in scope:
-            HEADERS_REGISTRY[i] = "\n\n".join([HEADERS_REGISTRY[i], header]) # BUG : No tool names match because of header resolving hardcoded
-                                                                             # VS Executor resolving the DB name
-        HEADERS_REGISTRY['all'] = "\n\n".join([HEADERS_REGISTRY['all'], header])
+            HEADERS_REGISTRY[i] = "\n\n".join(
+                [HEADERS_REGISTRY[i], header]
+            )  # BUG : No tool names match because of header resolving hardcoded
+            # VS Executor resolving the DB name
+        HEADERS_REGISTRY["all"] = "\n\n".join([HEADERS_REGISTRY["all"], header])
 
         # Special internal thingis here.
-        HEADERS_REGISTRY['_webui'] = HEADERS_REGISTRY['general']
+        HEADERS_REGISTRY["_webui"] = HEADERS_REGISTRY["general"]
         return func
+
     return decorator
 
 
-
 def execute_syscall(call: SysCall, _meta: _ExecToolMetaData) -> str:
-    """ Executes a syscall from syscalls table """
-    return SYSCALL_REGISTRY[call.called_id](**call.args, _meta = _meta)
-
+    """Executes a syscall from syscalls table"""
+    return SYSCALL_REGISTRY[call.called_id](**call.args, _meta=_meta)
 
 
 def execute_tool(call: SysCall, _meta: _ExecToolMetaData) -> str:
-    """ Execute function from DB """
+    """Execute function from DB"""
     return ToolsManager()[call.called_id](call.args, _meta)
-
 
 
 class ToolsManager:
     """
     Singleton class of ToolManager,
     handling the retrieval, caching and serving of tools.
-    
+
     Is a singleton because I think its cleaner then creating it once and importing value every time.
     """
+
     _instance = None
     _inited = False
 
@@ -131,12 +136,12 @@ class ToolsManager:
     def __init__(self, limit: int = 100):
         self.limit = limit
 
-    def __getitem__(self, id: str|ReferenceTo, /) -> CachedTool:
+    def __getitem__(self, id: str | ReferenceTo, /) -> CachedTool:
         """
         The actually main function of the entire thing.
 
         This function resolves the name, and uses a LRU names cache.
-        It also resolves the function itself and uses LRU functions cache. 
+        It also resolves the function itself and uses LRU functions cache.
 
         It also handles the coersion of something like "95134" into an addr.
         """
@@ -159,7 +164,7 @@ class ToolsManager:
             return func
 
     def invalidate(self, addr: ReferenceTo, /):
-        """ Removes tool from cache. For tool changes. """
+        """Removes tool from cache. For tool changes."""
         if addr in self.cache:
             with self.lock:
                 self.cache.pop(addr)
@@ -172,9 +177,12 @@ class ToolsManager:
         """
         conn = self.conn
 
-        body = conn.execute_fetchval("""
+        body = conn.execute_fetchval(
+            """
         SELECT body FROM executables WHERE addr = %s;
-                     """, (addr,))
+                     """,
+            (addr,),
+        )
 
         tmp_file = NamedTemporaryFile("w+", suffix=".py")
         tmp_file.write(body)
@@ -183,8 +191,9 @@ class ToolsManager:
         return partial(_execute_tool, tmp_file, addr)
 
 
-
-def tools_changed(syscall: SysCall, result: str, conn: Conn) -> tuple[str|None, ReferenceTo|None]:
+def tools_changed(
+    syscall: SysCall, result: str, conn: Conn
+) -> tuple[str | None, ReferenceTo | None]:
     """
     Checks what tools were created or edited via this tool call and returns the address and name of them.
     """
@@ -202,7 +211,7 @@ def tools_changed(syscall: SysCall, result: str, conn: Conn) -> tuple[str|None, 
     if syscall.called_id == "tool_edit":
         id = str(syscall.args.get("id"))
         try:
-            changed_addr = int(id) # pyright: ignore # NOTE : Cause we just TRY.
+            changed_addr = int(id)  # pyright: ignore # NOTE : Cause we just TRY.
         except ValueError:
             changed_addr = conn.resolve_to_addr(id)
         changed_name = id
@@ -210,14 +219,16 @@ def tools_changed(syscall: SysCall, result: str, conn: Conn) -> tuple[str|None, 
     return (changed_name, changed_addr)
 
 
-def check_invalid_syscall(syscall: SysCall,
-                          changed_tools_names: list[str],
-                          changed_tools_addrs: list[int],
-                          conn: Conn) -> None:
+def check_invalid_syscall(
+    syscall: SysCall,
+    changed_tools_names: list[str],
+    changed_tools_addrs: list[int],
+    conn: Conn,
+) -> None:
     """
     Does all the invalid syscall checking and raises NotImplementedError if tool is accessed that was just changed.
     """
-    
+
     if syscall.called_id != "tool_execute":
         return
     id = str(syscall.args["id"])
@@ -229,24 +240,30 @@ def check_invalid_syscall(syscall: SysCall,
         ## NOTE : This doesnt actually get names, so theoretically, shit can still go sideways with tools cache.
         ## This should be documented and explained in the ALaDOS tools Language specification.
     if (name in changed_tools_names) or (addr in changed_tools_addrs):
-        raise NotImplementedError("Usage of tools edited in the same slave is not allowed ! It must be outsourced to a different Slave !")
+        raise NotImplementedError(
+            "Usage of tools edited in the same slave is not allowed ! It must be outsourced to a different Slave !"
+        )
 
 
-def _execute_tool(file: _TemporaryFileWrapper, addr: ReferenceTo, kwargs: dict[str, Any], _meta: _ExecToolMetaData) -> str:
-    """ 
+def _execute_tool(
+    file: _TemporaryFileWrapper,
+    addr: ReferenceTo,
+    kwargs: dict[str, Any],
+    _meta: _ExecToolMetaData,
+) -> str:
+    """
     Executes the given tool body from the DB.
 
     The tool is generally structured the same way as the syscall, except it gets file and not id.
     """
     try:
-
         if "timeout" in kwargs:
             timeout = kwargs.pop("timeout")
         else:
             timeout = 5
 
-        kwargs['slave_id'] = _meta.slave_addr
-        kwargs['master_id'] = _meta.master_addr
+        kwargs["slave_id"] = _meta.slave_addr
+        kwargs["master_id"] = _meta.master_addr
 
         kwargs_str: str = json.dumps(kwargs)
 
@@ -255,24 +272,31 @@ def _execute_tool(file: _TemporaryFileWrapper, addr: ReferenceTo, kwargs: dict[s
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            text=True
+            text=True,
         )
         if process.stdin is not None:
             process.stdin.write(kwargs_str)
             process.stdin.close()
         else:
-            log_json({
-                "type": "core",
-                "subtype": "tool_execution",
-                "status": "error",
-                "msg": "Process.stdin is None, unable to write."
-            })
-            raise RuntimeError("Unable to execute, process.stdin is none, call the developer!")
+            log_json(
+                {
+                    "type": "core",
+                    "subtype": "tool_execution",
+                    "status": "error",
+                    "msg": "Process.stdin is None, unable to write.",
+                }
+            )
+            raise RuntimeError(
+                "Unable to execute, process.stdin is none, call the developer!"
+            )
 
         start = time.time()
 
         syscall_queue = _meta.syscalls_queue
-        changed_tool_names, changed_tools_addrs = _meta.changed_tools_names, _meta.changed_tools_addrs
+        changed_tool_names, changed_tools_addrs = (
+            _meta.changed_tools_names,
+            _meta.changed_tools_addrs,
+        )
 
         loop = asyncio.new_event_loop()
 
@@ -295,15 +319,15 @@ def _execute_tool(file: _TemporaryFileWrapper, addr: ReferenceTo, kwargs: dict[s
                 pass
 
             for i in syscall_queue.get_all():
-                check_invalid_syscall(i[0], changed_tool_names, changed_tools_addrs, _meta.conn)
+                check_invalid_syscall(
+                    i[0], changed_tool_names, changed_tools_addrs, _meta.conn
+                )
 
                 syscalls.append(i[0])
 
                 ret = execute_syscall(i[0], _meta)
 
-                loop.run_until_complete(
-                    i[1].respond(ret.encode())
-                )
+                loop.run_until_complete(i[1].respond(ret.encode()))
 
                 t_name, t_addr = tools_changed(i[0], ret, _meta.conn)
 
@@ -322,44 +346,54 @@ def _execute_tool(file: _TemporaryFileWrapper, addr: ReferenceTo, kwargs: dict[s
         stderr = stderr + err_chunk
 
         if not stdout:
-            log_json({
-                "type": "core",
-                "subtype": "tool_execution",
-                "status": "error",
-                "msg": "STDOUT IS NONE"
-            })
+            log_json(
+                {
+                    "type": "core",
+                    "subtype": "tool_execution",
+                    "status": "error",
+                    "msg": "STDOUT IS NONE",
+                }
+            )
             stdout = "<Empty>"
 
         if not stderr:
             if process.poll() != 0:
-                log_json({
-                    "type": "core",
-                    "subtype": "tool_execution",
-                    "status": "warning",
-                    "msg": "STDERR IS NONE"
-                })
+                log_json(
+                    {
+                        "type": "core",
+                        "subtype": "tool_execution",
+                        "status": "warning",
+                        "msg": "STDERR IS NONE",
+                    }
+                )
             stderr = "<Empty>"
 
         if process.poll() != 0:
-            log_json({
-                "type": "core",
-                "subtype": "tool_execution",
-                "status": "error",
-                "msg": f"Tool failed with exit code {process.poll()}, output: {stdout} and error {stderr}."
-            })
-            raise RuntimeError(f"Tool failed with exit code {process.poll()}, output: {stdout} and error {stderr}.")
+            log_json(
+                {
+                    "type": "core",
+                    "subtype": "tool_execution",
+                    "status": "error",
+                    "msg": f"Tool failed with exit code {process.poll()}, output: {stdout} and error {stderr}.",
+                }
+            )
+            raise RuntimeError(
+                f"Tool failed with exit code {process.poll()}, output: {stdout} and error {stderr}."
+            )
 
-        return f"Executed tool, and got output: {stdout}{f"; and error output: {stderr}" if stderr else ""}."
+        return f"Executed tool, and got output: {stdout}{f'; and error output: {stderr}' if stderr else ''}."
     except Exception as e:
         with suppress(Exception):
-            process.kill() # pyright: ignore
-            loop.close()   # pyright: ignore
-        log_json({
-            "status": "fatal",
-            "type": "_execute_tool",
-            "exception": str(e),
-            "traceback": str(traceback.format_exception(e))
-            })
+            process.kill()  # pyright: ignore
+            loop.close()  # pyright: ignore
+        log_json(
+            {
+                "status": "fatal",
+                "type": "_execute_tool",
+                "exception": str(e),
+                "traceback": str(traceback.format_exception(e)),
+            }
+        )
         raise e
 
 

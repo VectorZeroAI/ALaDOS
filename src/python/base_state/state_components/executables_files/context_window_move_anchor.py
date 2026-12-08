@@ -9,6 +9,4 @@ amount = args.get("amount")
 if amount is None:
     raise ValueError("amount not given.")
 new_anchor = asyncio.run(window_move_anchor(slave_id, amount))
-print(json.dumps({
-    "new_anchor": new_anchor
-}))
+print(json.dumps({"new_anchor": new_anchor}))

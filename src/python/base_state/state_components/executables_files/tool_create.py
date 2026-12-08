@@ -16,7 +16,4 @@ if body is None:
 slave_id = args["slave_id"]
 name = args.get("name")
 addr = asyncio.run(create(slave_id, description, header, body, name))
-print(json.dumps({
-    "addr": addr,
-    "name": name
-}))
+print(json.dumps({"addr": addr, "name": name}))

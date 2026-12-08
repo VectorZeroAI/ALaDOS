@@ -2,6 +2,7 @@
 """
 Test suite for the RMT (Reusable Master Template) subsystem.
 """
+
 import pytest
 from python.rmt.dsl import parse
 from python.rmt.main import (
@@ -84,17 +85,22 @@ class TestCreateFromSerial:
     def test_create_linear(self, db):
         dsl = "START -> (id='1', instruction='do a') -> (id='2', instruction='do b') -> END"
         addr = create_from_serial(dsl, conn=db)
-        row = db.execute("SELECT addr FROM reusable_master_templates WHERE addr = %s", [addr]).fetchone()
+        row = db.execute(
+            "SELECT addr FROM reusable_master_templates WHERE addr = %s", [addr]
+        ).fetchone()
         assert row is not None
         slaves = db.execute(
-            "SELECT instruction, deps FROM rmt_slaves WHERE template_addr = %s ORDER BY instruction", [addr]
+            "SELECT instruction, deps FROM rmt_slaves WHERE template_addr = %s ORDER BY instruction",
+            [addr],
         ).fetchall()
         assert len(slaves) == 2
         s1 = next(s for s in slaves if s[0] == "do a")
         s2 = next(s for s in slaves if s[0] == "do b")
         assert s1[1] is None or len(s1[1]) == 0
         assert len(s2[1]) == 1
-        addrs = db.execute("SELECT instruction, addr FROM rmt_slaves WHERE template_addr = %s", [addr]).fetchall()
+        addrs = db.execute(
+            "SELECT instruction, addr FROM rmt_slaves WHERE template_addr = %s", [addr]
+        ).fetchall()
         a_addr = next(r[1] for r in addrs if r[0] == "do a")
         assert s2[1][0] == a_addr
 
@@ -117,12 +123,21 @@ class TestCreateFromMaster:
         master_addr = conn.execute_fetchval(
             "SELECT addr FROM masters WHERE result_addr = (SELECT resolve_name('master_result'))"
         )
-        conn.execute("SELECT new_slave(%s, 'step 1', 'slave1', NULL, NULL, 'r1', NULL, 'general')", [master_addr])
+        conn.execute(
+            "SELECT new_slave(%s, 'step 1', 'slave1', NULL, NULL, 'r1', NULL, 'general')",
+            [master_addr],
+        )
         r1_addr = conn.execute_fetchval("SELECT resolve_name('r1')")
-        conn.execute("SELECT new_slave(%s, 'step 2', 'slave2', ARRAY[%s], NULL, 'r2', NULL, 'general')", [master_addr, r1_addr])
-        rmt_addr = create_from_master(master_addr, name=unique_name("from_master"), conn=db)
+        conn.execute(
+            "SELECT new_slave(%s, 'step 2', 'slave2', ARRAY[%s], NULL, 'r2', NULL, 'general')",
+            [master_addr, r1_addr],
+        )
+        rmt_addr = create_from_master(
+            master_addr, name=unique_name("from_master"), conn=db
+        )
         slaves = conn.execute(
-            "SELECT instruction, deps FROM rmt_slaves WHERE template_addr = %s ORDER BY instruction", [rmt_addr]
+            "SELECT instruction, deps FROM rmt_slaves WHERE template_addr = %s ORDER BY instruction",
+            [rmt_addr],
         ).fetchall()
         assert len(slaves) == 2
         s1 = next(s for s in slaves if s[0] == "step 1")
@@ -130,7 +145,8 @@ class TestCreateFromMaster:
         assert s1[1] is None or len(s1[1]) == 0
         assert len(s2[1]) == 1
         a_addr = conn.execute_fetchval(
-            "SELECT addr FROM rmt_slaves WHERE template_addr = %s AND instruction = 'step 1'", [rmt_addr]
+            "SELECT addr FROM rmt_slaves WHERE template_addr = %s AND instruction = 'step 1'",
+            [rmt_addr],
         )
         assert s2[1][0] == a_addr
 
@@ -140,10 +156,18 @@ class TestCreateFromMaster:
         master_addr = conn.execute_fetchval(
             "SELECT addr FROM masters WHERE result_addr = (SELECT addr FROM results WHERE metadata->>'type' = 'master' ORDER BY addr DESC LIMIT 1)"
         )
-        conn.execute("SELECT new_slave(%s, 'plan stuff', 'planner_123', NULL, NULL, NULL, NULL, 'task')", [master_addr])
-        conn.execute("SELECT new_slave(%s, 'execute stuff', 'worker', NULL, NULL, NULL, NULL, 'general')", [master_addr])
+        conn.execute(
+            "SELECT new_slave(%s, 'plan stuff', 'planner_123', NULL, NULL, NULL, NULL, 'task')",
+            [master_addr],
+        )
+        conn.execute(
+            "SELECT new_slave(%s, 'execute stuff', 'worker', NULL, NULL, NULL, NULL, 'general')",
+            [master_addr],
+        )
         rmt_addr = create_from_master(master_addr, conn=db)
-        slaves = conn.execute("SELECT instruction FROM rmt_slaves WHERE template_addr = %s", [rmt_addr]).fetchall()
+        slaves = conn.execute(
+            "SELECT instruction FROM rmt_slaves WHERE template_addr = %s", [rmt_addr]
+        ).fetchall()
         instructions = [s[0] for s in slaves]
         assert "plan stuff" not in instructions
         assert "execute stuff" in instructions
@@ -158,21 +182,37 @@ class TestCreateFromRange:
         )
         conn.execute("SELECT new_slave(%s, 'A', 'sA', NULL, NULL, 'rA')", [master_addr])
         rA = conn.execute_fetchval("SELECT resolve_name('rA')")
-        conn.execute("SELECT new_slave(%s, 'B', 'sB', ARRAY[%s], NULL, 'rB')", [master_addr, rA])
+        conn.execute(
+            "SELECT new_slave(%s, 'B', 'sB', ARRAY[%s], NULL, 'rB')", [master_addr, rA]
+        )
         rB = conn.execute_fetchval("SELECT resolve_name('rB')")
-        conn.execute("SELECT new_slave(%s, 'C', 'sC', ARRAY[%s], NULL, 'rC')", [master_addr, rB])
+        conn.execute(
+            "SELECT new_slave(%s, 'C', 'sC', ARRAY[%s], NULL, 'rC')", [master_addr, rB]
+        )
         sA_addr = conn.execute_fetchval("SELECT resolve_name('sA')")
         sC_addr = conn.execute_fetchval("SELECT resolve_name('sC')")
-        rmt_addr = create_from_range(start_node_id=sA_addr, conn=db, end_node_id=sC_addr, name=unique_name("range_test"))
+        rmt_addr = create_from_range(
+            start_node_id=sA_addr,
+            conn=db,
+            end_node_id=sC_addr,
+            name=unique_name("range_test"),
+        )
         slaves = conn.execute(
-            "SELECT instruction, deps FROM rmt_slaves WHERE template_addr = %s ORDER BY instruction", [rmt_addr]
+            "SELECT instruction, deps FROM rmt_slaves WHERE template_addr = %s ORDER BY instruction",
+            [rmt_addr],
         ).fetchall()
         assert len(slaves) == 3
         a = next(s for s in slaves if s[0] == "A")
         b = next(s for s in slaves if s[0] == "B")
         c = next(s for s in slaves if s[0] == "C")
-        a_addr = conn.execute_fetchval("SELECT addr FROM rmt_slaves WHERE template_addr = %s AND instruction = 'A'", [rmt_addr])
-        b_addr = conn.execute_fetchval("SELECT addr FROM rmt_slaves WHERE template_addr = %s AND instruction = 'B'", [rmt_addr])
+        a_addr = conn.execute_fetchval(
+            "SELECT addr FROM rmt_slaves WHERE template_addr = %s AND instruction = 'A'",
+            [rmt_addr],
+        )
+        b_addr = conn.execute_fetchval(
+            "SELECT addr FROM rmt_slaves WHERE template_addr = %s AND instruction = 'B'",
+            [rmt_addr],
+        )
         assert b[1] == [a_addr]
         assert c[1] == [b_addr]
 
@@ -196,7 +236,8 @@ class TestDeleteNode:
         addr = create_from_serial(dsl, conn=db)
         conn = db
         node2 = conn.execute_fetchval(
-            "SELECT addr FROM rmt_slaves WHERE template_addr = %s AND instruction = 'B'", [addr]
+            "SELECT addr FROM rmt_slaves WHERE template_addr = %s AND instruction = 'B'",
+            [addr],
         )
         delete_node(node2, concatenate=False, conn=db)
         remaining = conn.execute(
@@ -212,10 +253,12 @@ class TestDeleteNode:
         addr = create_from_serial(dsl, conn=db)
         conn = db
         nodeB_addr = conn.execute_fetchval(
-            "SELECT addr FROM rmt_slaves WHERE template_addr = %s AND instruction = 'B'", [addr]
+            "SELECT addr FROM rmt_slaves WHERE template_addr = %s AND instruction = 'B'",
+            [addr],
         )
         nodeA_addr = conn.execute_fetchval(
-            "SELECT addr FROM rmt_slaves WHERE template_addr = %s AND instruction = 'A'", [addr]
+            "SELECT addr FROM rmt_slaves WHERE template_addr = %s AND instruction = 'A'",
+            [addr],
         )
         delete_node(nodeB_addr, concatenate=True, conn=db)
         remaining = conn.execute(
@@ -231,10 +274,13 @@ class TestActivateAsMaster:
         rmt_addr = create_from_serial(dsl, name=unique_name("basic_template"), conn=db)
         activated_master = activate_as_master(rmt_addr, inputs={}, conn=db)
         conn = db
-        master = conn.execute("SELECT * FROM masters WHERE addr = %s", [activated_master]).fetchone()
+        master = conn.execute(
+            "SELECT * FROM masters WHERE addr = %s", [activated_master]
+        ).fetchone()
         assert master is not None
         slaves = conn.execute(
-            "SELECT instruction FROM slaves WHERE master_addr = %s ORDER BY instruction", [master[0]]
+            "SELECT instruction FROM slaves WHERE master_addr = %s ORDER BY instruction",
+            [master[0]],
         ).fetchall()
         assert len(slaves) == 2
         assert slaves[0][0] == "step1"
@@ -243,7 +289,9 @@ class TestActivateAsMaster:
     def test_activation_with_placeholders(self, db):
         dsl = "START -> (id='1', instruction='Add \"CODE ${{color}}\" to the master result') -> END"
         rmt_addr = create_from_serial(dsl, conn=db)
-        activated_master = activate_as_master(rmt_addr, inputs={"color": "GREEN"}, conn=db)
+        activated_master = activate_as_master(
+            rmt_addr, inputs={"color": "GREEN"}, conn=db
+        )
         conn = db
         slave = conn.execute(
             "SELECT instruction FROM slaves WHERE master_addr = %s ORDER BY addr DESC LIMIT 1",
@@ -255,20 +303,23 @@ class TestActivateAsMaster:
 
     def test_activation_with_external_deps(self, db):
         conn = db
-        conn.execute("INSERT INTO results (addr, ready, content_str) VALUES (new_addr(), TRUE, 'pre-existing')")
+        conn.execute(
+            "INSERT INTO results (addr, ready, content_str) VALUES (new_addr(), TRUE, 'pre-existing')"
+        )
         ext_result = conn.execute_fetchval("SELECT currval('global_next_id')")
         dsl = "START -> (id='1', instruction='use external') -> END"
         rmt_addr = create_from_serial(dsl, conn=db)
         activate_as_master(rmt_addr, depends_on=[ext_result], conn=db)
         master = conn.execute(
             "SELECT m.addr FROM masters m JOIN master_req mr ON m.addr = mr.master_addr WHERE mr.req_addr = %s",
-            [ext_result]
+            [ext_result],
         ).fetchone()
         assert master is not None
 
 
 def test_insert_node_not_implemented():
     from python.rmt.main import insert_node
+
     assert callable(insert_node)
 
 
@@ -282,5 +333,3 @@ def test_parse_scope():
     expr = "START -> (id='1', instruction='do', scope='task') -> END"
     result = parse(expr)
     assert result[0].scope == "task"
-
-

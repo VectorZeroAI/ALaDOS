@@ -27,7 +27,7 @@ register(
                 Operation:
                     <SEARCH></SEARCH><REPLACE>I can also search the internet.</REPLACE>
         """,
-        name="sr_block explanation"
+        name="sr_block explanation",
     )
 )
 

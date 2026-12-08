@@ -2,6 +2,7 @@
 """
 Tests for the base_state subsystem (python/base_state/*).
 """
+
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -40,7 +41,9 @@ from .conftest import db
 
 
 def insert_result(db):
-    return db.execute_fetchval("INSERT INTO results (addr) VALUES (new_addr()) RETURNING addr")
+    return db.execute_fetchval(
+        "INSERT INTO results (addr) VALUES (new_addr()) RETURNING addr"
+    )
 
 
 def insert_addr(db):
@@ -48,7 +51,9 @@ def insert_addr(db):
 
 
 def insert_rmt_template(db):
-    return db.execute_fetchval("INSERT INTO reusable_master_templates DEFAULT VALUES RETURNING addr")
+    return db.execute_fetchval(
+        "INSERT INTO reusable_master_templates DEFAULT VALUES RETURNING addr"
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -91,18 +96,25 @@ class TestRealNewAddr:
         return proxy
 
     def test_returns_int(self, db):
-        with patch("python.base_state.types.conn_factory_raw", return_value=self._raw_proxy(db)):
+        with patch(
+            "python.base_state.types.conn_factory_raw", return_value=self._raw_proxy(db)
+        ):
             addr = real_new_addr()
         assert isinstance(addr, int)
 
     def test_inserts_real_row_into_addrs(self, db):
-        with patch("python.base_state.types.conn_factory_raw", return_value=self._raw_proxy(db)):
+        with patch(
+            "python.base_state.types.conn_factory_raw", return_value=self._raw_proxy(db)
+        ):
             addr = real_new_addr()
         found = db.execute_fetchval("SELECT addr FROM addrs WHERE addr = %s", (addr,))
         assert found == addr
 
     def test_successive_calls_return_distinct_real_addrs(self, db):
-        with patch("python.base_state.types.conn_factory_raw", side_effect=lambda: self._raw_proxy(db)):
+        with patch(
+            "python.base_state.types.conn_factory_raw",
+            side_effect=lambda: self._raw_proxy(db),
+        ):
             a1 = real_new_addr()
             a2 = real_new_addr()
         assert a1 != a2
@@ -177,7 +189,9 @@ class TestRegisterBookkeeping:
             returned = register(item)
         assert returned is item
 
-    def test_duplicate_addr_registered_twice_appears_twice_in_list(self, db, isolate_registry):
+    def test_duplicate_addr_registered_twice_appears_twice_in_list(
+        self, db, isolate_registry
+    ):
         addr = insert_addr(db)
         item_a = Knowledge("desc a", "content a", "name a", addr)
         item_b = Knowledge("desc b", "content b", "name b", addr)
@@ -194,9 +208,7 @@ class TestRegisterDispatch:
         "item_type",
         [Knowledge, Executable, Results, Masters, Slaves, Cronjob, Rmt, EventConsumers],
     )
-    def test_register_dispatches_to_correct_function(
-        self, db, item_type, monkeypatch
-    ):
+    def test_register_dispatches_to_correct_function(self, db, item_type, monkeypatch):
         addr = insert_addr(db)
 
         if item_type is Knowledge:
@@ -236,7 +248,9 @@ class TestRegisterKnowledgeSQL:
         addr = insert_addr(db)
         item = Knowledge("a description", "the content", "k_name_x", addr)
         register_knowledge(item, db)
-        content = db.execute_fetchval("SELECT content FROM knowledge WHERE addr = %s", (addr,))
+        content = db.execute_fetchval(
+            "SELECT content FROM knowledge WHERE addr = %s", (addr,)
+        )
         assert content == "the content"
 
     def test_inserts_name_row(self, db):
@@ -252,7 +266,9 @@ class TestRegisterExecutableSQL:
         addr = insert_addr(db)
         item = Executable("a description", "print(1)", "a header", "e_name_x", addr)
         register_executable(item, db)
-        body = db.execute_fetchval("SELECT body FROM executables WHERE addr = %s", (addr,))
+        body = db.execute_fetchval(
+            "SELECT body FROM executables WHERE addr = %s", (addr,)
+        )
         assert body == "print(1)"
 
     def test_inserts_name_row(self, db):
@@ -268,11 +284,17 @@ class TestRegisterResultSQL:
         addr = insert_addr(db)
         item = Results("some content", {"k": "v"}, "r_name_x", addr, True)
         register_result(item, db)
-        content = db.execute_fetchval("SELECT content_str FROM results WHERE addr = %s", (addr,))
+        content = db.execute_fetchval(
+            "SELECT content_str FROM results WHERE addr = %s", (addr,)
+        )
         assert content == "some content"
-        meta = db.execute_fetchval("SELECT metadata FROM results WHERE addr = %s", (addr,))
+        meta = db.execute_fetchval(
+            "SELECT metadata FROM results WHERE addr = %s", (addr,)
+        )
         assert meta == {"k": "v"}
-        ready = db.execute_fetchval("SELECT ready FROM results WHERE addr = %s", (addr,))
+        ready = db.execute_fetchval(
+            "SELECT ready FROM results WHERE addr = %s", (addr,)
+        )
         assert ready is True
 
 
@@ -282,7 +304,9 @@ class TestRegisterMasterSQL:
         addr = insert_addr(db)
         item = Masters("do the thing", result_addr, [], "m_name_x", addr)
         register_master(item, db)
-        instruction = db.execute_fetchval("SELECT instruction FROM masters WHERE addr = %s", (addr,))
+        instruction = db.execute_fetchval(
+            "SELECT instruction FROM masters WHERE addr = %s", (addr,)
+        )
         assert instruction == "do the thing"
 
     def test_inserts_master_req_rows_for_each_dep(self, db):
@@ -292,7 +316,10 @@ class TestRegisterMasterSQL:
         addr = insert_addr(db)
         item = Masters("do the thing", result_addr, [dep1, dep2], "m_name_y", addr)
         register_master(item, db)
-        deps = db.execute("SELECT req_addr FROM master_req WHERE master_addr = %s ORDER BY req_addr", (addr,)).fetchall()
+        deps = db.execute(
+            "SELECT req_addr FROM master_req WHERE master_addr = %s ORDER BY req_addr",
+            (addr,),
+        ).fetchall()
         assert sorted(d[0] for d in deps) == sorted([dep1, dep2])
 
     def test_no_deps_inserts_no_master_req_rows(self, db):
@@ -300,7 +327,9 @@ class TestRegisterMasterSQL:
         addr = insert_addr(db)
         item = Masters("do the thing", result_addr, [], "m_name_z", addr)
         register_master(item, db)
-        deps = db.execute("SELECT req_addr FROM master_req WHERE master_addr = %s", (addr,)).fetchall()
+        deps = db.execute(
+            "SELECT req_addr FROM master_req WHERE master_addr = %s", (addr,)
+        ).fetchall()
         assert deps == []
 
     def test_inserts_name_row_when_name_given(self, db):
@@ -318,7 +347,9 @@ class TestRegisterSlavesSQL:
         addr = insert_addr(db)
         item = Slaves(None, "do the sub-thing", result_addr, [], "general", addr)
         register_slaves(item, db)
-        instruction = db.execute_fetchval("SELECT instruction FROM slaves WHERE addr = %s", (addr,))
+        instruction = db.execute_fetchval(
+            "SELECT instruction FROM slaves WHERE addr = %s", (addr,)
+        )
         assert instruction == "do the sub-thing"
 
     def test_inserts_slave_req_rows_for_each_dep(self, db):
@@ -327,7 +358,9 @@ class TestRegisterSlavesSQL:
         addr = insert_addr(db)
         item = Slaves(None, "do the sub-thing", result_addr, [dep1], "general", addr)
         register_slaves(item, db)
-        deps = db.execute("SELECT req_addr FROM slave_req WHERE slave_addr = %s", (addr,)).fetchall()
+        deps = db.execute(
+            "SELECT req_addr FROM slave_req WHERE slave_addr = %s", (addr,)
+        ).fetchall()
         assert [d[0] for d in deps] == [dep1]
 
     def test_no_deps_inserts_no_slave_req_rows(self, db):
@@ -335,7 +368,9 @@ class TestRegisterSlavesSQL:
         addr = insert_addr(db)
         item = Slaves(None, "do the sub-thing", result_addr, [], "general", addr)
         register_slaves(item, db)
-        deps = db.execute("SELECT req_addr FROM slave_req WHERE slave_addr = %s", (addr,)).fetchall()
+        deps = db.execute(
+            "SELECT req_addr FROM slave_req WHERE slave_addr = %s", (addr,)
+        ).fetchall()
         assert deps == []
 
 
@@ -344,14 +379,18 @@ class TestRegisterCronjobSQL:
         addr = insert_addr(db)
         item = Cronjob("once", 60, "some_action", {"a": 1}, addr)
         register_cronjob(item, db)
-        name = db.execute_fetchval("SELECT name FROM cronjob_once WHERE addr = %s", (addr,))
+        name = db.execute_fetchval(
+            "SELECT name FROM cronjob_once WHERE addr = %s", (addr,)
+        )
         assert name == "some_action"
 
     def test_loop_type_inserts_into_cronjob_loop(self, db):
         addr = insert_addr(db)
         item = Cronjob("loop", 60, "some_action", {"a": 1}, addr)
         register_cronjob(item, db)
-        name = db.execute_fetchval("SELECT name FROM cronjob_loop WHERE addr = %s", (addr,))
+        name = db.execute_fetchval(
+            "SELECT name FROM cronjob_loop WHERE addr = %s", (addr,)
+        )
         assert name == "some_action"
 
 
@@ -361,23 +400,35 @@ class TestRegisterEventConsumerSQL:
         addr = insert_addr(db)
         item = EventConsumers("evt.path", "call_rmt", rmt_addr, {"x": 1}, addr)
         register_event_consumer(item, db)
-        row = db.execute("SELECT rmt_addr, args FROM event_call_rmt WHERE addr = %s", (addr,)).fetchone()
+        row = db.execute(
+            "SELECT rmt_addr, args FROM event_call_rmt WHERE addr = %s", (addr,)
+        ).fetchone()
         assert row[0] == rmt_addr
 
     def test_execute_slave_action_type(self, db):
         addr = insert_addr(db)
-        item = EventConsumers("evt.path", "execute_slave", "react to this", "general", addr)
+        item = EventConsumers(
+            "evt.path", "execute_slave", "react to this", "general", addr
+        )
         register_event_consumer(item, db)
-        row = db.execute("SELECT instruction, scope FROM event_call_execute_slave WHERE addr = %s", (addr,)).fetchone()
+        row = db.execute(
+            "SELECT instruction, scope FROM event_call_execute_slave WHERE addr = %s",
+            (addr,),
+        ).fetchone()
         assert row[0] == "react to this"
         assert row[1] == "general"
 
     def test_fill_result_action_type(self, db):
         result_addr = insert_result(db)
         addr = insert_addr(db)
-        item = EventConsumers("evt.path", "fill_result", result_addr, "got ${{data}}", addr)
+        item = EventConsumers(
+            "evt.path", "fill_result", result_addr, "got ${{data}}", addr
+        )
         register_event_consumer(item, db)
-        row = db.execute("SELECT result_addr, result_str FROM event_call_fill_result WHERE addr = %s", (addr,)).fetchone()
+        row = db.execute(
+            "SELECT result_addr, result_str FROM event_call_fill_result WHERE addr = %s",
+            (addr,),
+        ).fetchone()
         assert row[0] == result_addr
         assert row[1] == "got ${{data}}"
 
@@ -387,7 +438,8 @@ class TestRegisterEventConsumerSQL:
         item = EventConsumers("evt.some.path", "fill_result", result_addr, "s", addr)
         register_event_consumer(item, db)
         event_path, action_type = db.execute(
-            "SELECT event_path, action_type FROM event_consumers WHERE addr = %s", (addr,)
+            "SELECT event_path, action_type FROM event_consumers WHERE addr = %s",
+            (addr,),
         ).fetchone()
         assert event_path == "evt.some.path"
         assert action_type == "fill_result"
@@ -396,34 +448,52 @@ class TestRegisterEventConsumerSQL:
 class TestBaseStateStartup:
     def test_calls_addr_register_for_each_missing_addr(self, db):
         called = []
-        with patch.object(base_state_main, "conn_factory", return_value=db), \
-             patch.object(base_state_main, "SYSTEM_ADDRS_LIST", [123456789]), \
-             patch.object(base_state_main, "ADDR_REGISTER", {123456789: lambda: called.append(123456789)}):
+        with (
+            patch.object(base_state_main, "conn_factory", return_value=db),
+            patch.object(base_state_main, "SYSTEM_ADDRS_LIST", [123456789]),
+            patch.object(
+                base_state_main,
+                "ADDR_REGISTER",
+                {123456789: lambda: called.append(123456789)},
+            ),
+        ):
             base_state_main.startup()
         assert called == [123456789]
 
     def test_does_not_call_addr_register_for_addrs_already_present(self, db):
         existing_addr = insert_addr(db)
         called = []
-        with patch.object(base_state_main, "conn_factory", return_value=db), \
-             patch.object(base_state_main, "SYSTEM_ADDRS_LIST", [existing_addr]), \
-             patch.object(base_state_main, "ADDR_REGISTER", {existing_addr: lambda: called.append(existing_addr)}):
+        with (
+            patch.object(base_state_main, "conn_factory", return_value=db),
+            patch.object(base_state_main, "SYSTEM_ADDRS_LIST", [existing_addr]),
+            patch.object(
+                base_state_main,
+                "ADDR_REGISTER",
+                {existing_addr: lambda: called.append(existing_addr)},
+            ),
+        ):
             base_state_main.startup()
         assert called == []
 
     def test_successful_startup_does_not_log_fatal(self, db):
-        with patch.object(base_state_main, "conn_factory", return_value=db), \
-             patch.object(base_state_main, "SYSTEM_ADDRS_LIST", []), \
-             patch.object(base_state_main, "ADDR_REGISTER", {}), \
-             patch.object(base_state_main, "log_json") as mock_log:
+        with (
+            patch.object(base_state_main, "conn_factory", return_value=db),
+            patch.object(base_state_main, "SYSTEM_ADDRS_LIST", []),
+            patch.object(base_state_main, "ADDR_REGISTER", {}),
+            patch.object(base_state_main, "log_json") as mock_log,
+        ):
             base_state_main.startup()
         # Should not call log_json with fatal status
-        assert not any(call[0][0].get("status") == "fatal" for call in mock_log.call_args_list if call[0])
+        assert not any(
+            call[0][0].get("status") == "fatal"
+            for call in mock_log.call_args_list
+            if call[0]
+        )
 
     def test_startup_does_not_raise(self, db):
-        with patch.object(base_state_main, "conn_factory", return_value=db), \
-             patch.object(base_state_main, "SYSTEM_ADDRS_LIST", []), \
-             patch.object(base_state_main, "ADDR_REGISTER", {}):
+        with (
+            patch.object(base_state_main, "conn_factory", return_value=db),
+            patch.object(base_state_main, "SYSTEM_ADDRS_LIST", []),
+            patch.object(base_state_main, "ADDR_REGISTER", {}),
+        ):
             base_state_main.startup()  # should not raise
-
-

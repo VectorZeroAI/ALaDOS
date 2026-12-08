@@ -12,7 +12,7 @@ if not rmt_id:
     raise ValueError("rmt_id not given.")
 args_dict = args.get("args", {})
 slave_id = args["slave_id"]
-consumer_addr = asyncio.run(register_reaction_rmt(slave_id, event_path, rmt_id, args_dict))
-print(json.dumps({
-    "consumer_addr": consumer_addr
-}))
+consumer_addr = asyncio.run(
+    register_reaction_rmt(slave_id, event_path, rmt_id, args_dict)
+)
+print(json.dumps({"consumer_addr": consumer_addr}))

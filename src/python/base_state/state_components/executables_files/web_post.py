@@ -13,6 +13,4 @@ return_type = args.get("return_type", "extracted")
 headers = args.get("headers", {})
 payload = args.get("payload", "")
 content = asyncio.run(post(slave_id, url, timeout, return_type, headers, payload))
-print(json.dumps({
-    "content": content
-}))
+print(json.dumps({"content": content}))

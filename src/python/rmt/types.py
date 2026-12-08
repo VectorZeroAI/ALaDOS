@@ -14,13 +14,15 @@ class RmtNode:
     index: int
     scope: SlaveScope_
 
+
 @dataclass(slots=True)
 class RmtNodeIncomplete:
     index: int = field()
-    instruction: str = field(default='')
+    instruction: str = field(default="")
     deps: list[str] = field(default_factory=list)
-    scope: SlaveScope_ = field(default='general')
+    scope: SlaveScope_ = field(default="general")
     id: str = field(default_factory=lambda: str(uuid4()))
+
 
 @dataclass(slots=True)
 class RmtNodeReturn:
@@ -28,6 +30,7 @@ class RmtNodeReturn:
     id: str
     deps: list[str]
     scope: SlaveScope_
+
 
 ParsedRmtExpression: TypeAlias = list[RmtNode]
 ReturnParsedRmtExpression: TypeAlias = list[RmtNodeReturn]

@@ -9,6 +9,4 @@ if query is None:
     raise ValueError("query not given.")
 slave_id = args["slave_id"]
 anchor = asyncio.run(window_semantic_land(slave_id, query))
-print(json.dumps({
-    "anchor_addr": anchor
-}))
+print(json.dumps({"anchor_addr": anchor}))

@@ -7,6 +7,7 @@ This is the python alados library, containing all of the system calls code requi
 
 This just means that this file will house the transport layer of the entire library of syscalls.
 """
+
 from dataclasses import dataclass
 from typing import Any
 
@@ -15,9 +16,10 @@ import json
 
 from nats.aio.msg import Msg
 
-from ALaDOS.src.python.utils.connect_nats import connect_nats # pyright: ignore
+from ALaDOS.src.python.utils.connect_nats import connect_nats  # pyright: ignore
 
-nt: Client|None = None
+nt: Client | None = None
+
 
 async def get_nt() -> Client:
     global nt
@@ -28,37 +30,39 @@ async def get_nt() -> Client:
         assert isinstance(nt, Client)
         return nt
 
+
 async def call(function_name: str, slave_addr: int, args: dict[str, Any]) -> str:
-    """ Executes syscall and returns result. """
+    """Executes syscall and returns result."""
     nt: Client = await get_nt()
 
     reply = await nt.request(
-        f"_.syscall.{slave_addr}.{function_name}",
-        json.dumps(args).encode(),
-        5
+        f"_.syscall.{slave_addr}.{function_name}", json.dumps(args).encode(), 5
     )
 
     return reply.data.decode()
+
 
 @dataclass(slots=True, frozen=True)
 class syscall:
     function_name: str
     args: dict[str, Any]
 
+
 async def batch_call(syscalls: list[syscall], slave_addr: int) -> list[str]:
-    """ Batch syscalls and batch returns. Order is preserved. """
+    """Batch syscalls and batch returns. Order is preserved."""
     nt: Client = await get_nt()
     response: list[Msg] = []
     for i in syscalls:
-        r = await nt.request(f"_.syscall.{slave_addr}.{i.function_name}", json.dumps(i.args).encode(), timeout=20)
+        r = await nt.request(
+            f"_.syscall.{slave_addr}.{i.function_name}",
+            json.dumps(i.args).encode(),
+            timeout=20,
+        )
         response.append(r)
-    
+
     results: list[str] = []
 
     for i in response:
-        results.append(
-            i.data.decode()
-        )
+        results.append(i.data.decode())
 
     return results
-

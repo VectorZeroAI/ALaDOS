@@ -19,14 +19,19 @@ if not config_file.exists():
     raise ValueError(f"CONFIGUATION FILE {config_file} NOT FOUND !!!!")
 config = tomllib.loads(config_file.read_text())
 
-def api_calls_block(api_specs: Sequence[Api], checkpoint: Callable, prompt: str) -> str|None:
+
+def api_calls_block(
+    api_specs: Sequence[Api], checkpoint: Callable, prompt: str
+) -> str | None:
     """
     The api calls block. Returns None if no API worked. Returns llm_result str if one API worked.
     """
     checkpoint()
     api_specs_sorted = sorted(api_specs, key=lambda x: x.rate_limited_until)
     checkpoint()
-    print(f"API CALLS BLOCK, current ratelimits are: {[r.rate_limited_until - time.time() for r in api_specs_sorted]}")
+    print(
+        f"API CALLS BLOCK, current ratelimits are: {[r.rate_limited_until - time.time() for r in api_specs_sorted]}"
+    )
 
     if len(prompt) > config.get("context_limit", 40000):
         raise ContextLimitExceededError(prompt)
@@ -42,14 +47,16 @@ def api_calls_block(api_specs: Sequence[Api], checkpoint: Callable, prompt: str)
         except httpx.HTTPStatusError as e:
             print(e, e.response, e.response.status_code)
             if e.response.status_code in (429, 402):
-                if e.response.headers.get('Retry-After') is not None:
+                if e.response.headers.get("Retry-After") is not None:
                     try:
-                        sleep_seconds = float(e.response.headers.get('Retry-After'))
+                        sleep_seconds = float(e.response.headers.get("Retry-After"))
                     except ValueError:
                         sleep_seconds = 5
                     checkpoint()
                     with api_spec.lock:
-                        api_spec.rate_limited_until = time.time() + min(sleep_seconds, 60)
+                        api_spec.rate_limited_until = time.time() + min(
+                            sleep_seconds, 60
+                        )
                         api_spec.consecutive_ratelimits += 1
                     continue
                 if api_spec.consecutive_ratelimits == 0:
@@ -61,7 +68,9 @@ def api_calls_block(api_specs: Sequence[Api], checkpoint: Callable, prompt: str)
                 else:
                     checkpoint()
                     with api_spec.lock:
-                        api_spec.rate_limited_until = time.time() + (5 * api_spec.consecutive_ratelimits)
+                        api_spec.rate_limited_until = time.time() + (
+                            5 * api_spec.consecutive_ratelimits
+                        )
                         api_spec.consecutive_ratelimits += 1
                     continue
             elif e.response.status_code == 413:
@@ -73,23 +82,21 @@ def api_calls_block(api_specs: Sequence[Api], checkpoint: Callable, prompt: str)
             checkpoint()
             break
     else:
-
         checkpoint()
-        for _ in range(config['cores_number']):
+        for _ in range(config["cores_number"]):
             global_interrupt_queue.put(InterruptInvokation("WAIT"))
-            log_json({
-                'type': 'api',
-                'status': 'error',
-                'api': 'all'
-            })
+            log_json({"type": "api", "status": "error", "api": "all"})
 
         return None
 
     print("returned llm result")
     return llm_result
 
+
 def _llm_call_claude(api: Api, prompt: str) -> str:
-    raise NotImplementedError("claude format not implemented yet!") # TODO: IMPLEMENT
+    raise NotImplementedError("claude format not implemented yet!")  # TODO: IMPLEMENT
+
+
 #    with httpx.Client() as client:
 #        response = client.post(
 #                url=api["url"],
@@ -105,30 +112,28 @@ def _llm_call_claude(api: Api, prompt: str) -> str:
 
 def _llm_call_openai(api: Api, prompt: str) -> str:
     """
-    This is the function that calls an openai compatable endpoint.  
+    This is the function that calls an openai compatable endpoint.
     THE FULL ENDPOINT URL MUST BE PROVIDED, INCLUDING THE v1/chat/completions whatever path.
     """
     with httpx.Client(timeout=60) as client:
         response = client.post(
-                url=api.url,
-                headers={"Authorization": f"Bearer {api.key}"},
-                json={
-                    "model": api.model,
-                    "messages": [
-                            {
-                                "role": "system", 
-                                "content": prompt
-                            }
-                        ],
-                    "max_completion_tokens": api.max_tokens,
-                    "max_tokens": api.max_tokens
-                    }
-                )
+            url=api.url,
+            headers={"Authorization": f"Bearer {api.key}"},
+            json={
+                "model": api.model,
+                "messages": [{"role": "system", "content": prompt}],
+                "max_completion_tokens": api.max_tokens,
+                "max_tokens": api.max_tokens,
+            },
+        )
         response.raise_for_status()
         try:
             return response.json()["choices"][0]["message"]["content"]
         except KeyError:
-            raise RuntimeError(f"The API did not return expected schema. Gotten: {response.json()} EXPECTED: ['choices'][0]['message']['content']")
+            raise RuntimeError(
+                f"The API did not return expected schema. Gotten: {response.json()} EXPECTED: ['choices'][0]['message']['content']"
+            )
+
 
 def llm_call(api: Api, prompt: str) -> str:
     if api.claude:

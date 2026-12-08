@@ -12,7 +12,10 @@ from nats.aio.msg import Msg
 
 from ..utils.connect_nats import connect_nats
 
-async def consumer_outer(consumer_inner: Callable[[Msg, Client], None], event_path: str):
+
+async def consumer_outer(
+    consumer_inner: Callable[[Msg, Client], None], event_path: str
+):
     nt = await connect_nats()
     sub = await nt.subscribe(event_path)
 

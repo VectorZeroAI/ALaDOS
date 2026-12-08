@@ -9,8 +9,10 @@ global _log_conn
 
 _logger_queue = Uqueue[dict]()
 
+
 def log_json(content: dict[str, str]) -> None:
     _logger_queue.put(content)
+
 
 def _logger_thread() -> None:
     while True:
@@ -18,17 +20,25 @@ def _logger_thread() -> None:
         time.sleep(0.3)
         items = _logger_queue.get_all()
         try:
-            _log_curr.executemany("""
+            _log_curr.executemany(
+                """
     INSERT INTO logs(content) VALUES(%s);
-                                  """, [(Jsonb(p),) for p in items])
+                                  """,
+                [(Jsonb(p),) for p in items],
+            )
         except Exception as e:
             print(f"LOGGER THREAD ENCOUNTERED THE FOLLOWING ERROR: {e}, retrying")
             try:
-                _log_curr.executemany("""
+                _log_curr.executemany(
+                    """
         INSERT INTO logs(content) VALUES(%s);
-                                      """, [(Jsonb(p),) for p in items])
+                                      """,
+                    [(Jsonb(p),) for p in items],
+                )
             except Exception as e2:
-                print(f"retry failed because {e2}. Ignoring that. Here are the logs contents for preservation. {items}")
+                print(
+                    f"retry failed because {e2}. Ignoring that. Here are the logs contents for preservation. {items}"
+                )
         _log_curr.close()
 
 

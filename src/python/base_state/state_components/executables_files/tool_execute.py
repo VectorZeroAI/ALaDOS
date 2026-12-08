@@ -12,7 +12,4 @@ timeout = args.get("timeout", 10)
 kwargs = args.get("kwargs", {})
 output = asyncio.run(execute(slave_id, id, timeout, kwargs))
 
-print(json.dumps({
-    "id": id,
-    "output": output
-}))
+print(json.dumps({"id": id, "output": output}))

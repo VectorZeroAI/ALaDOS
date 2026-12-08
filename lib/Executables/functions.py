@@ -6,7 +6,7 @@ Async client for executable (tool) syscalls.
 from typing import Any
 
 from .._.main import call
-from ALaDOS.src.python.utils.sr_edit import SearchAndReplaceBlock # pyright: ignore
+from ALaDOS.src.python.utils.sr_edit import SearchAndReplaceBlock  # pyright: ignore
 
 
 async def execute(

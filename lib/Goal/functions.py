@@ -6,7 +6,7 @@ Async client for goal‑oriented syscalls (slaves, masters, cron).
 from typing import Literal, Sequence
 
 from .._.main import call
-from ALaDOS.src.python.executor.types import SlaveScope # pyright: ignore
+from ALaDOS.src.python.executor.types import SlaveScope  # pyright: ignore
 
 
 async def add_slave(

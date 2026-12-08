@@ -8,4 +8,4 @@ import importlib
 
 # Import all modules in this package
 for module_info in pkgutil.iter_modules(__path__):
-    importlib.import_module(f'.{module_info.name}', __package__)
+    importlib.import_module(f".{module_info.name}", __package__)

@@ -12,7 +12,9 @@ slave_type = args.get("slave_type", "general")
 required_results_ids = args.get("required_results_ids", [])
 slave_name = args.get("slave_name")
 result_name = args.get("result_name")
-addr = asyncio.run(add_slave(slave_id, instruction, slave_type, required_results_ids, slave_name, result_name))
-print(json.dumps({
-    "addr": addr
-}))
+addr = asyncio.run(
+    add_slave(
+        slave_id, instruction, slave_type, required_results_ids, slave_name, result_name
+    )
+)
+print(json.dumps({"addr": addr}))

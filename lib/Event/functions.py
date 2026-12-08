@@ -7,7 +7,7 @@ import json
 
 from .._.main import call
 
-from ALaDOS.src.python.executor.types import SlaveScope # pyright: ignore
+from ALaDOS.src.python.executor.types import SlaveScope  # pyright: ignore
 
 
 async def register_reaction_rmt(

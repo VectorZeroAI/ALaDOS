@@ -20,21 +20,11 @@ from ..types import CustomConsumer
 
 
 def callback(msg: Msg, nats: Client):
-    syscall_name = msg.subject.split('.', 3)[-1]
-    slave_addr = int(msg.subject.split('.', 3)[-2])
+    syscall_name = msg.subject.split(".", 3)[-1]
+    slave_addr = int(msg.subject.split(".", 3)[-2])
     syscalls_queue_dict_per_slave[slave_addr].put(
-        (
-            SysCall(
-                called_id=syscall_name,
-                args=json.loads(msg.data.decode())
-            ),
-            msg
-        )
+        (SysCall(called_id=syscall_name, args=json.loads(msg.data.decode())), msg)
     )
 
-register(
-    CustomConsumer(
-        event_path="_.syscall.*.*",
-        consumer_inner_callback=callback
-    )
-)
+
+register(CustomConsumer(event_path="_.syscall.*.*", consumer_inner_callback=callback))

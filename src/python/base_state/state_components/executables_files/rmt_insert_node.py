@@ -15,8 +15,7 @@ name = args.get("name")
 scope = args.get("scope", "general")
 depends_on = args.get("depends_on", [])
 required_by = args.get("required_by", [])
-result = asyncio.run(insert_node(slave_id, rmt_id, instruction, name, scope, depends_on, required_by))
-print(json.dumps({
-    "node_addr": result["node_addr"],
-    "rmt_addr": result["rmt_addr"]
-}))
+result = asyncio.run(
+    insert_node(slave_id, rmt_id, instruction, name, scope, depends_on, required_by)
+)
+print(json.dumps({"node_addr": result["node_addr"], "rmt_addr": result["rmt_addr"]}))

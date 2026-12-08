@@ -13,6 +13,4 @@ if description is None:
 slave_id = args["slave_id"]
 name = args.get("name")
 addr = asyncio.run(create_from_master(slave_id, master_id, description, name))
-print(json.dumps({
-    "addr": addr
-}))
+print(json.dumps({"addr": addr}))

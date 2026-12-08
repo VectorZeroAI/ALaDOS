@@ -13,7 +13,8 @@ if result_str is None:
 slave_id = args["slave_id"]
 name = args.get("name")
 result = asyncio.run(create_result_via_event(slave_id, event_path, result_str, name))
-print(json.dumps({
-    "result_addr": result["result_addr"],
-    "consumer_addr": result["consumer_addr"]
-}))
+print(
+    json.dumps(
+        {"result_addr": result["result_addr"], "consumer_addr": result["consumer_addr"]}
+    )
+)

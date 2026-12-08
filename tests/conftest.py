@@ -16,8 +16,9 @@ from python.helpers import ensure_schema_applied as normal_schema
 TEST_DB_NAME = "alados_test"
 os.environ["ALADOS_DB_NAME"] = TEST_DB_NAME
 
+
 def prepare_schemas_for_tests(conn: Conn):
-    """ Apply test spefic schema changes. """
+    """Apply test spefic schema changes."""
 
     conn.execute("""
     CREATE OR REPLACE FUNCTION notify_result_ready()
@@ -33,13 +34,12 @@ def prepare_schemas_for_tests(conn: Conn):
     CREATE OR REPLACE TRIGGER trg_notify_result_ready
     AFTER UPDATE ON results
     FOR EACH ROW EXECUTE FUNCTION notify_result_ready();
-                 """) # NOTE : core_tests requires that.
-
+                 """)  # NOTE : core_tests requires that.
 
 
 @pytest.fixture(scope="session")
 def setup():
-    """ Apply schema. And nuke the DB, so be really carefull. """
+    """Apply schema. And nuke the DB, so be really carefull."""
 
     conn = conn_factory_raw(TEST_DB_NAME)
 
@@ -51,10 +51,9 @@ def setup():
     prepare_schemas_for_tests(conn)
 
 
-
 @pytest.fixture
 def db(setup):
-    """ Just give the connection to a clean DB. """
+    """Just give the connection to a clean DB."""
     conn = conn_factory(TEST_DB_NAME)
     conn.rollback()
     conn.execute("BEGIN")
@@ -106,4 +105,3 @@ def meta(db):
 
 def unique_name(prefix: str = "test") -> str:
     return f"{prefix}_{uuid.uuid4().hex}"
-

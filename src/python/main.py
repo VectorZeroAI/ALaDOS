@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Main entrypoint, and the first file to start. 
+Main entrypoint, and the first file to start.
 """
 
 import sys
@@ -19,13 +19,15 @@ from .utils.logger import startup as l_startup
 
 def main() -> None:
     """
-    The main function that starts everything 
-    Connects to the DB, reads the config, starts the executor cores, and starts the user interface. 
+    The main function that starts everything
+    Connects to the DB, reads the config, starts the executor cores, and starts the user interface.
     """
     try:
         conn = conn_factory_raw()
     except psycopg.OperationalError as e:
-        print(f"Are you sure you started postgres? \n\n I couldnt connect with this error {e}. \n\n Make sure you actually started postgres.")
+        print(
+            f"Are you sure you started postgres? \n\n I couldnt connect with this error {e}. \n\n Make sure you actually started postgres."
+        )
         sys.exit(1)
 
     db_startup(conn)
@@ -39,6 +41,7 @@ def main() -> None:
     print("startup of the server finished.")
 
     start_console()
-    
+
+
 if __name__ == "__main__":
     main()

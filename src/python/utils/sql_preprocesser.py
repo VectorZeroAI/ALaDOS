@@ -7,8 +7,9 @@ The processer is extremely dumb, just providing shorthands for repeated SQL stru
 
 DEFS: dict[str, str] = {
     "ADDR": "BIGINT DEFAULT new_addr() PRIMARY KEY REFERENCES addrs(addr) FOLLOW",
-    "FOLLOW": "ON UPDATE CASCADE ON DELETE CASCADE"
+    "FOLLOW": "ON UPDATE CASCADE ON DELETE CASCADE",
 }
+
 
 def process(input: str) -> str:
     for key, val in DEFS.items():

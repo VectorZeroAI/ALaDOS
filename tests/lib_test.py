@@ -6,6 +6,7 @@ The dispatcher intentionally runs in its own thread and uses its own psycopg
 connection. Sharing the test connection across threads was the source of the
 NATS timeouts in the old suite.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -34,16 +35,24 @@ TEST_DB_NAME = "alados_test"
 def clean_database(conn):
     """Remove all test-created rows without violating RESTRICT FKs."""
     tables = [
-        "event_call_fill_result", "event_call_execute_slave", "event_call_rmt",
+        "event_call_fill_result",
+        "event_call_execute_slave",
+        "event_call_rmt",
         "event_consumers",
-        "master_req", "slave_req", "master_load", "master_context",
+        "master_req",
+        "slave_req",
+        "master_load",
+        "master_context",
         "rmt_slaves",
-        "cronjob_once", "cronjob_loop",
+        "cronjob_once",
+        "cronjob_loop",
         "reusable_master_templates",
         "vector_ops",
-        "executables", "knowledge",
+        "executables",
+        "knowledge",
         "names",
-        "slaves", "masters",
+        "slaves",
+        "masters",
         "results",
         "addrs",
     ]
@@ -133,10 +142,13 @@ class _Dispatcher:
 
         try:
             assert self._db is not None
-            master_addr = self._db.execute_fetchval(
-                "SELECT master_addr FROM slaves WHERE addr = %s",
-                (slave_addr,),
-            ) or 0
+            master_addr = (
+                self._db.execute_fetchval(
+                    "SELECT master_addr FROM slaves WHERE addr = %s",
+                    (slave_addr,),
+                )
+                or 0
+            )
             args = json.loads(msg.data.decode())
             meta = _ExecToolMetaData(
                 master_addr=master_addr,
@@ -196,7 +208,9 @@ async def reset_lib_nats():
 
 class TestBatchCall:
     @pytest.mark.anyio
-    async def test_batch_call_subject_reaches_dispatcher(self, dispatcher, slave, lib_db):
+    async def test_batch_call_subject_reaches_dispatcher(
+        self, dispatcher, slave, lib_db
+    ):
         nt = await nats.connect()
         try:
             name = unique_name("batchsanity")
@@ -207,9 +221,12 @@ class TestBatchCall:
             )
             addr = int(reply.data.decode())
             assert addr > 0
-            assert lib_db.execute_fetchval(
-                "SELECT addr FROM names WHERE name = %s", (name,)
-            ) == addr
+            assert (
+                lib_db.execute_fetchval(
+                    "SELECT addr FROM names WHERE name = %s", (name,)
+                )
+                == addr
+            )
         finally:
             await nt.close()
 
@@ -218,8 +235,12 @@ class TestBatchCall:
         name_a = unique_name("batch_a")
         name_b = unique_name("batch_b")
         calls = [
-            SyscallSpec("k_create", {"content": "ca", "description": "da", "name": name_a}),
-            SyscallSpec("k_create", {"content": "cb", "description": "db", "name": name_b}),
+            SyscallSpec(
+                "k_create", {"content": "ca", "description": "da", "name": name_a}
+            ),
+            SyscallSpec(
+                "k_create", {"content": "cb", "description": "db", "name": name_b}
+            ),
         ]
         results = await batch_call(calls, slave)
         assert len(results) == 2
@@ -237,8 +258,12 @@ class TestKnowledgeLib:
     @pytest.mark.anyio
     async def test_create_and_read_round_trip(self, dispatcher, slave, lib_db):
         name = unique_name("kn")
-        addr = await Knowledge.create(slave, content="hello", description="desc", name=name)
-        assert addr == lib_db.execute_fetchval("SELECT addr FROM names WHERE name = %s", (name,))
+        addr = await Knowledge.create(
+            slave, content="hello", description="desc", name=name
+        )
+        assert addr == lib_db.execute_fetchval(
+            "SELECT addr FROM names WHERE name = %s", (name,)
+        )
         content = await Knowledge.read(name, slave)
         assert content == "hello"
 
@@ -249,7 +274,8 @@ class TestKnowledgeLib:
         # The syscall executes in its own committed transaction; the OCC test
         # should compare against the item's actual stored timestamp.
         await Knowledge.edit(
-            name, slave,
+            name,
+            slave,
             content_change="<SEARCH>old</SEARCH><REPLACE>new</REPLACE>",
             description_change=None,
         )
@@ -268,12 +294,18 @@ class TestExecutablesLib:
             body="print('hi')",
             name=name,
         )
-        assert addr == lib_db.execute_fetchval("SELECT addr FROM names WHERE name = %s", (name,))
-        body = lib_db.execute_fetchval("SELECT body FROM executables WHERE addr = %s", (addr,))
+        assert addr == lib_db.execute_fetchval(
+            "SELECT addr FROM names WHERE name = %s", (name,)
+        )
+        body = lib_db.execute_fetchval(
+            "SELECT body FROM executables WHERE addr = %s", (addr,)
+        )
         assert body == "print('hi')"
 
     @pytest.mark.anyio
-    async def test_execute_runs_created_tool_and_returns_output(self, dispatcher, slave):
+    async def test_execute_runs_created_tool_and_returns_output(
+        self, dispatcher, slave
+    ):
         name = unique_name("runtool")
         await Executables.create(
             slave,
@@ -290,9 +322,13 @@ class TestContextLib:
     @pytest.mark.anyio
     async def test_add_loads_item_into_master_context(self, dispatcher, slave, lib_db):
         name = unique_name("ctx")
-        addr = await Knowledge.create(slave, content="ctx content", description="d", name=name)
+        addr = await Knowledge.create(
+            slave, content="ctx content", description="d", name=name
+        )
         await Context.add(slave, id=addr)
-        master_addr = lib_db.execute_fetchval("SELECT master_addr FROM slaves WHERE addr = %s", (slave,))
+        master_addr = lib_db.execute_fetchval(
+            "SELECT master_addr FROM slaves WHERE addr = %s", (slave,)
+        )
         loaded = lib_db.execute(
             "SELECT item_addr FROM master_load WHERE master_addr = %s", (master_addr,)
         ).fetchall()
@@ -310,14 +346,20 @@ class TestGoalLib:
     async def test_add_slave_creates_new_slave_row(self, dispatcher, slave, lib_db):
         name = unique_name("newslave")
         addr = await Goal.add_slave(slave, instruction="do something", slave_name=name)
-        assert addr == lib_db.execute_fetchval("SELECT addr FROM names WHERE name = %s", (name,))
-        instruction = lib_db.execute_fetchval("SELECT instruction FROM slaves WHERE addr = %s", (addr,))
+        assert addr == lib_db.execute_fetchval(
+            "SELECT addr FROM names WHERE name = %s", (name,)
+        )
+        instruction = lib_db.execute_fetchval(
+            "SELECT instruction FROM slaves WHERE addr = %s", (addr,)
+        )
         assert instruction == "do something"
 
     @pytest.mark.anyio
     async def test_add_master_creates_new_master_row(self, dispatcher, slave, lib_db):
         addr = await Goal.add_master(slave, instruction="do something else")
-        instruction = lib_db.execute_fetchval("SELECT instruction FROM masters WHERE addr = %s", (addr,))
+        instruction = lib_db.execute_fetchval(
+            "SELECT instruction FROM masters WHERE addr = %s", (addr,)
+        )
         assert instruction == "do something else"
 
 
@@ -328,29 +370,46 @@ class TestResultLib:
         assert result == "the result"
 
     @pytest.mark.anyio
-    async def test_add_master_result_appends_to_master_result(self, dispatcher, slave, lib_db):
-        master_addr = lib_db.execute_fetchval("SELECT master_addr FROM slaves WHERE addr = %s", (slave,))
-        result_addr = lib_db.execute_fetchval("SELECT result_addr FROM masters WHERE addr = %s", (master_addr,))
+    async def test_add_master_result_appends_to_master_result(
+        self, dispatcher, slave, lib_db
+    ):
+        master_addr = lib_db.execute_fetchval(
+            "SELECT master_addr FROM slaves WHERE addr = %s", (slave,)
+        )
+        result_addr = lib_db.execute_fetchval(
+            "SELECT result_addr FROM masters WHERE addr = %s", (master_addr,)
+        )
         await Result.add_master_result(slave, text="more result text")
-        content = lib_db.execute_fetchval("SELECT content_str FROM results WHERE addr = %s", (result_addr,))
+        content = lib_db.execute_fetchval(
+            "SELECT content_str FROM results WHERE addr = %s", (result_addr,)
+        )
         assert "more result text" in content
 
 
 class TestEventLib:
     @pytest.mark.anyio
-    async def test_create_result_returns_result_and_consumer_addrs(self, dispatcher, slave):
-        result = await Event.create_result(slave, event_path="evt.some.path", result_str="got ${{data}}")
+    async def test_create_result_returns_result_and_consumer_addrs(
+        self, dispatcher, slave
+    ):
+        result = await Event.create_result(
+            slave, event_path="evt.some.path", result_str="got ${{data}}"
+        )
         assert "result_addr" in result
         assert "consumer_addr" in result
         assert result["result_addr"] > 0
         assert result["consumer_addr"] > 0
 
     @pytest.mark.anyio
-    async def test_register_reaction_slave_creates_consumer_row(self, dispatcher, slave, lib_db):
-        consumer_addr = await Event.register_reaction_slave(slave, event_path="evt.some.path", instruction="react", scope="general")
-        event_path = lib_db.execute_fetchval("SELECT event_path FROM event_consumers WHERE addr = %s", (consumer_addr,))
+    async def test_register_reaction_slave_creates_consumer_row(
+        self, dispatcher, slave, lib_db
+    ):
+        consumer_addr = await Event.register_reaction_slave(
+            slave, event_path="evt.some.path", instruction="react", scope="general"
+        )
+        event_path = lib_db.execute_fetchval(
+            "SELECT event_path FROM event_consumers WHERE addr = %s", (consumer_addr,)
+        )
         assert event_path == "evt.some.path"
-
 
 
 class TestDispatcherSubjectParsing:
@@ -366,4 +425,3 @@ class TestDispatcherSubjectParsing:
             assert reply.data.decode().startswith("__DISPATCH_ERROR__:")
         finally:
             await nt.close()
-

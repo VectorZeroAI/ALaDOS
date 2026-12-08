@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """
 The main executor file.
-Contains the core function, as well the cores startup logic. 
+Contains the core function, as well the cores startup logic.
 Is the single most complex file in the entire system,
 and thus target for refactors to manage that complexity.
 """
+
 import asyncio
 import threading
 import tomllib
@@ -31,7 +32,11 @@ from ..utils.uqueue import Uqueue
 from . import embedder
 from .api_calls_handler import api_calls_block
 from .cronjobs import main as cronjob_handler
-from .helpers import fix_llm_response, prepare_context_shortening_prompt, construct_final_write
+from .helpers import (
+    fix_llm_response,
+    prepare_context_shortening_prompt,
+    construct_final_write,
+)
 from .queue import (
     embedder_queue,
     executor_queue,
@@ -54,49 +59,49 @@ from .types import (
 )
 
 config_dir = config_dir_resolver()
-config_file = config_dir / "executor.toml" # TODO : use config loader
+config_file = config_dir / "executor.toml"  # TODO : use config loader
 config = tomllib.loads(config_file.read_text())
 
 
 @interruptable(interrupt_queue, global_interrupt_queue)
 def core(checkpoint: FunctionType, queue: Uqueue[int], apis: Sequence[Api]) -> None:
     """
-The executor core, handles the execution of tasks.
-Interruptable to handle more prioritised tasks then the task currently being handled.
+    The executor core, handles the execution of tasks.
+    Interruptable to handle more prioritised tasks then the task currently being handled.
 
-!!! IMPORTANT !!!
-ALL STATES THAT ARE DEVIATING FROM STANDART PATH MUST LEAD BACK TO STANDART PATH AT SOME POINT.
-THAT MEANS ADDING THE ContextGen STATE.
-!!! IMPORTANT !!!
+    !!! IMPORTANT !!!
+    ALL STATES THAT ARE DEVIATING FROM STANDART PATH MUST LEAD BACK TO STANDART PATH AT SOME POINT.
+    THAT MEANS ADDING THE ContextGen STATE.
+    !!! IMPORTANT !!!
 
-Architecture of states:
-    1. GET_SLAVE
-    2. CONTEXT_GEN
-    3. PREPARE (API calls and getting of tool calls) 
-    4. EXECUTE (only executes tool calls)
-    5. PARADOX
-    6. ERROR
-    7. CONTEXT_SHORTENING
-    8. FINISH (Write the result)
+    Architecture of states:
+        1. GET_SLAVE
+        2. CONTEXT_GEN
+        3. PREPARE (API calls and getting of tool calls)
+        4. EXECUTE (only executes tool calls)
+        5. PARADOX
+        6. ERROR
+        7. CONTEXT_SHORTENING
+        8. FINISH (Write the result)
 
-Transitions (simplified):
-    1 -> 2 -> 3 -> 4 -> 8
-    3 -> 7 -> 4 -> 3
-    4 -> 5 -> 4
-    1 -> 6
-    2 -> 6
-    3 -> 6
-    4 -> 6
-    5 -> 6
-    7 -> 6
-    8 -> 6
+    Transitions (simplified):
+        1 -> 2 -> 3 -> 4 -> 8
+        3 -> 7 -> 4 -> 3
+        4 -> 5 -> 4
+        1 -> 6
+        2 -> 6
+        3 -> 6
+        4 -> 6
+        5 -> 6
+        7 -> 6
+        8 -> 6
 
-Supports nested recovery paths.
+    Supports nested recovery paths.
 
-Further documentation of the states inlined as docstrings in the match statement. 
+    Further documentation of the states inlined as docstrings in the match statement.
     """
 
-    def call_llm(str_instr: str, instr: Instr) -> tuple[str, State|None]:
+    def call_llm(str_instr: str, instr: Instr) -> tuple[str, State | None]:
         while True:
             try:
                 checkpoint()
@@ -107,26 +112,30 @@ Further documentation of the states inlined as docstrings in the match statement
                     continue
             except ContextLimitExceededError as e:
                 print("CONTEXT LIMIT EXCEEDED ERROR")
-                log_json({
-                    'type': 'core',
-                    'status': 'error',
-                    'message': str(e),
-                    'state': str(state.tag)
-                })
+                log_json(
+                    {
+                        "type": "core",
+                        "status": "error",
+                        "message": str(e),
+                        "state": str(state.tag),
+                    }
+                )
                 trace_hooks.execution_aborted(str(e), metadata_c)
-                return ('', ContextShortState(instr.slave_addr, e, instr, False))
+                return ("", ContextShortState(instr.slave_addr, e, instr, False))
 
             except Exception as e:
                 print(f"FATAL ERROR {e}, TRACEBACK: {traceback.format_exception(e)}")
-                log_json({
-                    'type': 'core', 
-                    'status': 'fatal',
-                    'message': str(e),
-                    'state': str(state.tag),
-                    'traceback': str(traceback.format_exception(e))
-                })
+                log_json(
+                    {
+                        "type": "core",
+                        "status": "fatal",
+                        "message": str(e),
+                        "state": str(state.tag),
+                        "traceback": str(traceback.format_exception(e)),
+                    }
+                )
                 trace_hooks.execution_aborted(str(e), metadata_c)
-                return ('', ErrorState(instr.slave_addr))
+                return ("", ErrorState(instr.slave_addr))
 
     conn: Conn = conn_factory()
 
@@ -170,23 +179,30 @@ Further documentation of the states inlined as docstrings in the match statement
                     with conn.transaction():
                         instr = slave_addr_to_instr(curr.slave_addr, conn)
                 except Exception as e:
-                    log_json({
-                        'type': 'core',
-                        'status': 'fatal',
-                        'message': str(e),
-                        'state': str(state)
-                    })
-                    
+                    log_json(
+                        {
+                            "type": "core",
+                            "status": "fatal",
+                            "message": str(e),
+                            "state": str(state),
+                        }
+                    )
 
                     checkpoint()
                     set_error_state(ErrorState(curr.slave_addr))
                     continue
 
-
-                str_instr = " ".join([f"CONTEXT: {instr.context} CONTEXT END", f"INSTRUCTION: {instr.instruction} INSTRUCTION END"])
+                str_instr = " ".join(
+                    [
+                        f"CONTEXT: {instr.context} CONTEXT END",
+                        f"INSTRUCTION: {instr.instruction} INSTRUCTION END",
+                    ]
+                )
 
                 checkpoint()
-                set_next_state(ApiCallsState(str_instr, instr, datetime.now(), finish=curr.finish))
+                set_next_state(
+                    ApiCallsState(str_instr, instr, datetime.now(), finish=curr.finish)
+                )
 
             case ApiCallsState():
                 """
@@ -204,12 +220,14 @@ Further documentation of the states inlined as docstrings in the match statement
                     print(f"LLM OUTPUT: {llm_output}")
 
                 except Exception as e:
-                    log_json({
-                        'type': 'core',
-                        'status': 'fatal',
-                        'message': str(e),
-                        'state': str(state.tag)
-                    })
+                    log_json(
+                        {
+                            "type": "core",
+                            "status": "fatal",
+                            "message": str(e),
+                            "state": str(state.tag),
+                        }
+                    )
                     set_error_state(ErrorState(curr.instr.slave_addr))
                     continue
 
@@ -217,18 +235,23 @@ Further documentation of the states inlined as docstrings in the match statement
                 try:
                     tool_calls = llm_to_json(llm_output)
                 except ValueError as e:
-                    log_json({
-                        'type': 'core',
-                        'status': 'error',
-                        'message': str(e),
-                        'state': str(state.tag)
-                    })
+                    log_json(
+                        {
+                            "type": "core",
+                            "status": "error",
+                            "message": str(e),
+                            "state": str(state.tag),
+                        }
+                    )
                     checkpoint()
                     tool_calls = fix_llm_response(curr.instr, llm_output)
                     checkpoint()
 
-                set_next_state(ExecuteState(tool_calls, curr.instr, curr.occ_timestamp, finish=curr.finish))
-
+                set_next_state(
+                    ExecuteState(
+                        tool_calls, curr.instr, curr.occ_timestamp, finish=curr.finish
+                    )
+                )
 
             case ExecuteState():
                 """
@@ -240,25 +263,27 @@ Further documentation of the states inlined as docstrings in the match statement
 
                 checkpoint()
                 metadata_c = _ExecToolMetaData(
-                        curr.instr.master_addr,
-                        conn,
-                        curr.instr.slave_addr,
-                        config.get('context_limit', 40000),
-                        syscalls_queue=syscalls_queue_dict_per_slave[curr.instr.slave_addr],
-                        nats=asyncio.run(connect_nats()),
-                        occ_last_change=curr.occ_timestamp
-                    )
+                    curr.instr.master_addr,
+                    conn,
+                    curr.instr.slave_addr,
+                    config.get("context_limit", 40000),
+                    syscalls_queue=syscalls_queue_dict_per_slave[curr.instr.slave_addr],
+                    nats=asyncio.run(connect_nats()),
+                    occ_last_change=curr.occ_timestamp,
+                )
 
                 results = []
-                
+
                 original_tool_calls_amount = len(curr.tool_calls)
 
                 checkpoint()
                 with conn.transaction():
                     trace_hooks.new_execution(metadata_c)
-                    
+
                     checkpoint()
-                    for i, call in enumerate(curr.tool_calls): # TODO : Factor all loops out into states of the state mashine!!!
+                    for i, call in enumerate(
+                        curr.tool_calls
+                    ):  # TODO : Factor all loops out into states of the state mashine!!!
                         checkpoint()
                         try:
                             with conn.transaction():
@@ -268,38 +293,47 @@ Further documentation of the states inlined as docstrings in the match statement
 
                             ## TODO : Think about maybe restructuring this into a more batch styled execution.
                             ## Although error handling may become problematic. Think about it.
-                            
 
                         except ParadoxDetected as e:
                             paradox_e: ParadoxDetected = e
-                            set_next_state(ParadoxState(paradox_e, curr.instr, datetime.now(), curr.finish))
+                            set_next_state(
+                                ParadoxState(
+                                    paradox_e, curr.instr, datetime.now(), curr.finish
+                                )
+                            )
                             checkpoint()
                             trace_hooks.execution_aborted(str(paradox_e), metadata_c)
                             break
 
                         except Exception as e:
                             trace_hooks.tool_errored(str(e), metadata_c)
-                            log_json({
-                                'type': 'core',
-                                'subtype': 'tool',
-                                'status': 'error',
-                                'message': str(e),
-                                'state': str(state.tag),
-                                'action': 'attempting recovery'
-                            })
+                            log_json(
+                                {
+                                    "type": "core",
+                                    "subtype": "tool",
+                                    "status": "error",
+                                    "message": str(e),
+                                    "state": str(state.tag),
+                                    "action": "attempting recovery",
+                                }
+                            )
                             curr.error_count += 1
 
                             checkpoint()
                             if curr.error_count > original_tool_calls_amount:
-                                log_json({
-                                    'type': 'core',
-                                    'subtype': 'tool', 
-                                    'status': 'fatal',
-                                    'message': 'Recursive tool call errors detected!',
-                                    'state': str(state.tag)
-                                })
+                                log_json(
+                                    {
+                                        "type": "core",
+                                        "subtype": "tool",
+                                        "status": "fatal",
+                                        "message": "Recursive tool call errors detected!",
+                                        "state": str(state.tag),
+                                    }
+                                )
                                 set_error_state(ErrorState(curr.instr.slave_addr))
-                                trace_hooks.execution_aborted("RECURSIVE TOOL CALL ERRORS DETECTED.", metadata_c)
+                                trace_hooks.execution_aborted(
+                                    "RECURSIVE TOOL CALL ERRORS DETECTED.", metadata_c
+                                )
                                 break
 
                             checkpoint()
@@ -307,7 +341,9 @@ Further documentation of the states inlined as docstrings in the match statement
                             Your task is to figure out what went wrong there, and create a working tool call.
                             Here is what it attempted to do "{curr.instr.instruction}".
                             The following is the tool call format instructions and all the valid tools:
-                                      """ + "\n".join(HEADERS_REGISTRY['general']) # BUG : Extremely high bug potential when migrating from hardcoded scopes!!!
+                                      """ + "\n".join(
+                                HEADERS_REGISTRY["general"]
+                            )  # BUG : Extremely high bug potential when migrating from hardcoded scopes!!!
 
                             n_llm_out, n_state = call_llm(prompt, curr.instr)
                             checkpoint()
@@ -317,27 +353,28 @@ Further documentation of the states inlined as docstrings in the match statement
                             try:
                                 n_tool_calls = llm_to_json(n_llm_out)
                             except ValueError:
-                                log_json({
-                                    'type': 'core',
-                                    'status': 'error',
-                                    'message': str(e),
-                                    'state': str(state.tag)
-                                })
+                                log_json(
+                                    {
+                                        "type": "core",
+                                        "status": "error",
+                                        "message": str(e),
+                                        "state": str(state.tag),
+                                    }
+                                )
                                 n_tool_calls = fix_llm_response(curr.instr, n_llm_out)
                             for j, ntc in enumerate(n_tool_calls, 1):
                                 checkpoint()
-                                curr.tool_calls.insert(i+j, ntc)
+                                curr.tool_calls.insert(i + j, ntc)
 
-                         ## NOTE : This inserts the new tool calls in,
-                         ## wich is way better then repeating all the mashienery of execution.
+                        ## NOTE : This inserts the new tool calls in,
+                        ## wich is way better then repeating all the mashienery of execution.
 
                     else:
                         ## NOTE : This only happens if the for-loop wasnt broken out,
                         ## Wich means that all the routes that go to entirely different states actually
-                        ## work without this one finishing prepaturely. 
+                        ## work without this one finishing prepaturely.
                         if curr.finish:
                             set_next_state(FinishState(results, metadata_c, curr.instr))
-
 
             case FinishState():
                 """
@@ -348,13 +385,18 @@ Further documentation of the states inlined as docstrings in the match statement
                 """
                 curr = state
 
-                result_str = construct_final_write(curr.results, conn, curr.metadata_c.slave_addr)
+                result_str = construct_final_write(
+                    curr.results, conn, curr.metadata_c.slave_addr
+                )
 
                 checkpoint()
 
-                conn.execute("""
+                conn.execute(
+                    """
                 SELECT new_result(%s, %s);
-                             """, (result_str, curr.instr.result_addr))
+                             """,
+                    (result_str, curr.instr.result_addr),
+                )
 
                 items = curr.metadata_c._embedder_queue.get_all()
                 for i in items:
@@ -366,12 +408,12 @@ Further documentation of the states inlined as docstrings in the match statement
                 curr = state
                 checkpoint()
                 set_next_state(
-                        ApiCallsState(
-                            prepare_context_shortening_prompt(curr.error, conn, curr.instr),
-                            curr.instr,
-                            occ_timestamp=datetime.now(),
-                            finish=False
-                        )
+                    ApiCallsState(
+                        prepare_context_shortening_prompt(curr.error, conn, curr.instr),
+                        curr.instr,
+                        occ_timestamp=datetime.now(),
+                        finish=False,
+                    )
                 )
                 add_state(ContextGetState(curr.instr.slave_addr, curr.finish))
                 """
@@ -390,9 +432,12 @@ Further documentation of the states inlined as docstrings in the match statement
                 addrs_items = conn.resolve_to_addrs(items)
                 checkpoint()
 
-                addrs_types = conn.execute("""
+                addrs_types = conn.execute(
+                    """
                 SELECT addr, type FROM addrs_tables WHERE addr = ANY(%s);
-                             """, (addrs_items,)).fetchall()
+                             """,
+                    (addrs_items,),
+                ).fetchall()
 
                 checkpoint()
                 prompt = f"""
@@ -401,18 +446,11 @@ Further documentation of the states inlined as docstrings in the match statement
                 Your task is to resolve the following paradox in the following items.
                 ITEMS: {[load_item(a[0], a[1], conn) for a in addrs_types]} ITEMS END.
                 PARADOX: {curr.paradox_e.paradox} PARADOX END.
-                AVAILABLE TOOLS: {HEADERS_REGISTRY['context']} AVAILABLE TOOLS END.
+                AVAILABLE TOOLS: {HEADERS_REGISTRY["context"]} AVAILABLE TOOLS END.
                     """
                 checkpoint()
 
-                set_next_state(
-                    ApiCallsState(
-                        prompt,
-                        curr.instr,
-                        curr.time,
-                        False
-                    )
-                )
+                set_next_state(ApiCallsState(prompt, curr.instr, curr.time, False))
                 checkpoint()
                 add_state(ContextGetState(curr.instr.slave_addr, curr.finish))
 
@@ -420,41 +458,39 @@ Further documentation of the states inlined as docstrings in the match statement
                 curr = state
                 checkpoint()
                 with conn.transaction():
-                    conn.execute("""
+                    conn.execute(
+                        """
                     UPDATE results
                         SET status = 'error'
                     FROM slaves s
                     WHERE s.addr = %s
                         AND results.addr = s.result_addr;
-                                 """, (curr.slave_addr,))
+                                 """,
+                        (curr.slave_addr,),
+                    )
                 checkpoint()
                 set_next_state(GetSlaveState())
 
 
-
-
-
 def core_thread(queue: Uqueue, apis: Sequence[Api]) -> None:
     try:
-        core(queue, apis) # This is valid, because checkpoint is part of the interruptable decorator, and is injected at decoration time. 
+        core(
+            queue, apis
+        )  # This is valid, because checkpoint is part of the interruptable decorator, and is injected at decoration time.
     except Exception as e:
         print(f"CORE THREAD ERRORED OUT: {e}")
         raise RuntimeError(f"CORE THREAD FAILED: {e}") from e
 
 
-
-
 def startup() -> None:
-    """ The startup function that starts up the whole executor system """
-    
+    """The startup function that starts up the whole executor system"""
+
     apis = load_apis_from_text(config_file.read_text())
 
     for _ in range(config["cores_number"]):
         threading.Thread(
-                target=core_thread,
-                args=(executor_queue, apis),
-                daemon=True
-                ).start()
+            target=core_thread, args=(executor_queue, apis), daemon=True
+        ).start()
 
     embedder.setup()
     cronjob_handler.setup()

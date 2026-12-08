@@ -11,7 +11,7 @@ import json
 from typing import Sequence
 
 from .._.main import call
-from ALaDOS.src.python.utils.sr_edit import SearchAndReplaceBlock # pyright: ignore
+from ALaDOS.src.python.utils.sr_edit import SearchAndReplaceBlock  # pyright: ignore
 
 
 async def create_from_range(

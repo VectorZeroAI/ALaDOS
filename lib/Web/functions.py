@@ -20,7 +20,9 @@ async def search_fulltext(slave_addr: int, query: str, websites_amount: int = 3)
     )
 
 
-async def search(slave_addr: int, query: str, amount_results: int) -> list[dict[str, str]]:
+async def search(
+    slave_addr: int, query: str, amount_results: int
+) -> list[dict[str, str]]:
     """
     Performs a web search and returns a JSON list of results
     with 'url', 'title', and 'snippet'.

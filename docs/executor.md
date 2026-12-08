@@ -45,13 +45,14 @@ def function(arg: Any) -> None:
     sleep(2)
     pass
 
+
 FUNCTION["name"] = function
 
 for i in json["tool_calls"]:
     try:
         FUNCTION[i["tool"]](i["arguments"])
     except Exception as e:
-        log(e) # somehow
+        log(e)  # somehow
         # Trigger error recovery interrupt
 ```
 

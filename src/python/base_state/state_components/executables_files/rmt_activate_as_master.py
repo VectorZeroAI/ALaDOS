@@ -13,8 +13,7 @@ if inputs is None:
 slave_id = args["slave_id"]
 depends_on = args.get("depends_on", [])
 required_by = args.get("required_by", [])
-addr = asyncio.run(activate_as_master(slave_id, rmt_id, inputs, depends_on, required_by))
-print(json.dumps({
-    "rmt_id": rmt_id,
-    "master_addr": addr
-}))
+addr = asyncio.run(
+    activate_as_master(slave_id, rmt_id, inputs, depends_on, required_by)
+)
+print(json.dumps({"rmt_id": rmt_id, "master_addr": addr}))

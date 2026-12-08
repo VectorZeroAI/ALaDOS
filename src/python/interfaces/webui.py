@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-This is the file where the whole web UI sever will be. 
-Architecture is simple: 
+This is the file where the whole web UI sever will be.
+Architecture is simple:
     endpoint for the web app
     endpoint for fetching events
-    websocket for new events. 
-    
+    websocket for new events.
+
 """
 
 from pathlib import Path
@@ -21,43 +21,45 @@ ai_msg: TypeAlias = str
 h_msg: TypeAlias = str
 
 
-AI_SESSION_HANDLER_PROMPT = 'Your task is to be a helffull assistant, to truthfully answer users questions, and to execute users instructions via tools. You must also answer the user. DO NOT JUST ANSWER PLAINTEXT.'
+AI_SESSION_HANDLER_PROMPT = "Your task is to be a helffull assistant, to truthfully answer users questions, and to execute users instructions via tools. You must also answer the user. DO NOT JUST ANSWER PLAINTEXT."
 
 
 webserver = Flask(__name__)
 
-@webserver.route('/', methods=['GET', 'POST'])
+
+@webserver.route("/", methods=["GET", "POST"])
 def root_webpage():
-    with open(Path(__file__).resolve().parent / 'webuipages' / 'mainpage.html') as f:
+    with open(Path(__file__).resolve().parent / "webuipages" / "mainpage.html") as f:
         return render_template_string(f.read())
 
-@webserver.route('/chat/<session_name>', methods=['POST', 'GET'])
+
+@webserver.route("/chat/<session_name>", methods=["POST", "GET"])
 def chat_page(session_name: str):
-    with open(Path(__file__).resolve().parent / 'webuipages' / 'chatpage.html') as f:
+    with open(Path(__file__).resolve().parent / "webuipages" / "chatpage.html") as f:
         return render_template_string(f.read(), session_name=session_name)
 
 
-@webserver.route('/_/create_session', methods=['POST'])
+@webserver.route("/_/create_session", methods=["POST"])
 def create_session():
     data = request.get_json()
     conn = conn_factory()
 
-    if not data or 'first_msg' not in data:
-        return jsonify({'success': False, 'reason': 'first_msg is missing from the json payload'}), 400
+    if not data or "first_msg" not in data:
+        return jsonify(
+            {"success": False, "reason": "first_msg is missing from the json payload"}
+        ), 400
 
-    session_name = _create_session_sql(data['first_msg'], conn)
+    session_name = _create_session_sql(data["first_msg"], conn)
 
-    return jsonify({
-        'success': True, 'session_name': session_name
-    }), 201
+    return jsonify({"success": True, "session_name": session_name}), 201
 
 
-@webserver.route("/_/load_session/<session_name>", methods=['GET', 'POST'])
+@webserver.route("/_/load_session/<session_name>", methods=["GET", "POST"])
 def load_session(session_name: str):
     conn = conn_factory()
 
     messages_array = _get_messages(session_name, conn)
-    
+
     return jsonify(messages_array), 200
 
 
@@ -67,12 +69,18 @@ def submit_user_message():
 
     data = request.get_json()
 
-    if not data or 'user_message' not in data or 'session_name' not in data:
-        return jsonify({'success': False, 'reason': 'provided json was invalid.', 'provided_json': data}), 500
+    if not data or "user_message" not in data or "session_name" not in data:
+        return jsonify(
+            {
+                "success": False,
+                "reason": "provided json was invalid.",
+                "provided_json": data,
+            }
+        ), 500
 
-    _submit_human_message(data['user_message'], data['session_name'], conn)
+    _submit_human_message(data["user_message"], data["session_name"], conn)
 
-    return jsonify({'success': True}), 200
+    return jsonify({"success": True}), 200
 
 
 @webserver.route("/_/list_session_names_and_ids", methods=["GET", "POST"])
@@ -82,13 +90,17 @@ def list_session_names_and_ids():
     return jsonify(session_names_and_ids), 200
 
 
-@webserver.route('/_/ai_msg_stream/<session_name>', methods=['GET'])
+@webserver.route("/_/ai_msg_stream/<session_name>", methods=["GET"])
 def stream_ai_responses(session_name: str):
     conn = conn_factory()
 
     def ai_messages_yielder():
         conn.execute(
-            sql.SQL("LISTEN {}").format(sql.Identifier(session_name,)) # NOTE : Dynamic SQL shenanigan
+            sql.SQL("LISTEN {}").format(
+                sql.Identifier(
+                    session_name,
+                )
+            )  # NOTE : Dynamic SQL shenanigan
         )
         for n in conn.notifies():
             if not n.channel == session_name:
@@ -97,8 +109,8 @@ def stream_ai_responses(session_name: str):
 
     return Response(
         ai_messages_yielder(),
-        mimetype='text/event-stream',
-        headers={"Cache-Control": 'no-cache', "X-Accel-Buffering": 'no'}
+        mimetype="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
 
 
@@ -109,31 +121,37 @@ SELECT n.name, m.addr FROM masters m JOIN names n ON m.addr = n.addr WHERE n.nam
 
 
 def _create_session_sql(first_msg: str, conn: Conn):
-    session_name = conn.execute_fetchval("""
+    session_name = conn.execute_fetchval(
+        """
     SELECT create_session(%s, %s);
-                 """, (first_msg, AI_SESSION_HANDLER_PROMPT))
+                 """,
+        (first_msg, AI_SESSION_HANDLER_PROMPT),
+    )
 
     return session_name
 
 
 def _get_messages(session_name: str, conn: Conn):
 
-    messages_array = conn.execute("""
+    messages_array = conn.execute(
+        """
     SELECT turn, human_msg, ai_msg FROM get_messages(%s);
-                 """, (session_name, )).fetchall()
-    
+                 """,
+        (session_name,),
+    ).fetchall()
+
     return messages_array
 
 
 def _submit_human_message(msg: str, session_name: str, conn: Conn):
 
-    conn.execute("""
+    conn.execute(
+        """
     SELECT submit_human_msg(%s, %s, %s);
-                 """, (msg, session_name, AI_SESSION_HANDLER_PROMPT))
+                 """,
+        (msg, session_name, AI_SESSION_HANDLER_PROMPT),
+    )
     return
-
-
-
 
 
 """

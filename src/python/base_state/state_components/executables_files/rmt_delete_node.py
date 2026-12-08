@@ -13,7 +13,4 @@ if not template_id:
 slave_id = args["slave_id"]
 concatenate = args.get("concatenate", True)
 asyncio.run(delete_node(slave_id, rmt_slave_id, template_id, concatenate))
-print(json.dumps({
-    "slave_id": rmt_slave_id,
-    "template_id": template_id
-}))
+print(json.dumps({"slave_id": rmt_slave_id, "template_id": template_id}))

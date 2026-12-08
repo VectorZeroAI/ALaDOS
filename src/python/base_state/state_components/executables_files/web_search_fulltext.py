@@ -10,6 +10,4 @@ if query is None:
 slave_id = args["slave_id"]
 websites_amount = args.get("websites_amount", 3)
 content = asyncio.run(search_fulltext(slave_id, query, websites_amount))
-print(json.dumps({
-    "full_result": content
-}))
+print(json.dumps({"full_result": content}))

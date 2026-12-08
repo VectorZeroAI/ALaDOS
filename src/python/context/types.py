@@ -9,19 +9,23 @@ from ..types import ReferenceTo, ValidTables
 SlaveAddr: TypeAlias = int
 MasterAddr: TypeAlias = int
 
+
 @dataclass(slots=True)
 class SlaveObj:
-    """ The slave python or pydantic object """
+    """The slave python or pydantic object"""
+
     addr: SlaveAddr
     instruction: str
     master_addr: MasterAddr
     result_name: Optional[str]
     scope: SlaveScope
 
+
 @dataclass(slots=True)
 class Anchor:
     ref_addr: ReferenceTo
     ref_table: ValidTables
+
 
 @dataclass(slots=True)
 class WindowData:
@@ -30,15 +34,18 @@ class WindowData:
     window_size_r: int
     window_size_l: int
 
+
 @dataclass(slots=True)
 class LoadsData:
     items_addrs: List[ReferenceTo]
+
 
 @dataclass(slots=True)
 class KnowledgeItem:
     addr: ReferenceTo
     name: Optional[str]
     content: str
+
 
 @dataclass(slots=True)
 class ExecutablesItem:
@@ -47,6 +54,7 @@ class ExecutablesItem:
     header: str
     body: str
 
+
 @dataclass(slots=True)
 class LogsItem:
     addr: ReferenceTo
@@ -54,6 +62,7 @@ class LogsItem:
     created_at: int
     action: str
     created_by: int
+
 
 @dataclass(slots=True)
 class MasterAsItem:
@@ -64,6 +73,7 @@ class MasterAsItem:
     result_name: Optional[str]
     # NOTE : may later be expanded to include all of context and loads that a master goal has as well.
 
+
 @dataclass(slots=True)
 class SlaveAsItem:
     addr: ReferenceTo
@@ -72,6 +82,7 @@ class SlaveAsItem:
     instruction: str
     result_addr: ReferenceTo
     result_name: Optional[str]
+
 
 @dataclass(slots=True)
 class ResultItem:

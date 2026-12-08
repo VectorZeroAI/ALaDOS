@@ -24,7 +24,7 @@ register(
         },
         returns = {"id": "id", "content": "content of the knowledge entry."}
         """,
-        name="K.read"
+        name="K.read",
     )
 )
 
@@ -41,7 +41,7 @@ register(
         },
         returns = ""
         """,
-        name="K.edit"
+        name="K.edit",
     )
 )
 
@@ -61,7 +61,6 @@ register(
             !Name of knowledge item can not be used in required_slave_id of goal.add_slave!
         """,
         name="K.create",
-        
     )
 )
 
@@ -82,7 +81,6 @@ register(
         }
         """,
         name="Tool.execute",
-        
     )
 )
 
@@ -104,7 +102,6 @@ register(
         }
         """,
         name="Tool.create",
-        
     )
 )
 
@@ -125,7 +122,6 @@ register(
             !One of the changes must be present!
         """,
         name="Tool.edit",
-        
     )
 )
 
@@ -147,7 +143,6 @@ register(
         }
         """,
         name="Rmt.create_from_range",
-        
     )
 )
 
@@ -167,7 +162,6 @@ register(
         }
         """,
         name="Rmt.serialize",
-        
     )
 )
 
@@ -187,7 +181,6 @@ register(
         }
         """,
         name="Rmt.create_from_dsl",
-        
     )
 )
 
@@ -207,7 +200,6 @@ register(
         }
         """,
         name="Rmt.create_from_master",
-        
     )
 )
 
@@ -224,7 +216,6 @@ register(
         returns = ""
         """,
         name="Rmt.edit_description",
-        
     )
 )
 
@@ -245,7 +236,6 @@ register(
         }
         """,
         name="Rmt.delete_node",
-        
     )
 )
 
@@ -269,7 +259,6 @@ register(
         }
         """,
         name="Rmt.insert_node",
-        
     )
 )
 
@@ -291,7 +280,6 @@ register(
         }
         """,
         name="Rmt.activate_as_master",
-        
     )
 )
 
@@ -308,7 +296,6 @@ register(
         returns = ""
         """,
         name="Rmt.edit_node_instruction",
-        
     )
 )
 
@@ -325,7 +312,6 @@ register(
         returns = ""
         """,
         name="Rmt.change_node_scope",
-        
     )
 )
 
@@ -345,7 +331,6 @@ register(
         }
         """,
         name="Rmt.register_reaction_rmt",
-        
     )
 )
 
@@ -365,7 +350,6 @@ register(
         }
         """,
         name="Rmt.register_reaction_slave",
-        
     )
 )
 
@@ -386,7 +370,6 @@ register(
         }
         """,
         name="Rmt.create_result_via_event",
-        
     )
 )
 
@@ -402,7 +385,6 @@ register(
         returns = ""
         """,
         name="Context.add",
-        
     )
 )
 
@@ -420,7 +402,6 @@ register(
         }
         """,
         name="Context.window_semantic_land",
-        
     )
 )
 
@@ -436,7 +417,6 @@ register(
         returns = ""
         """,
         name="Context.window_land_by_addr",
-        
     )
 )
 
@@ -456,7 +436,6 @@ register(
         }
         """,
         name="Context.window_change_size",
-        
     )
 )
 
@@ -474,7 +453,6 @@ register(
         }
         """,
         name="Context.window_move_anchor",
-        
     )
 )
 
@@ -490,7 +468,6 @@ register(
         returns = ""
         """,
         name="Context.unload_item",
-        
     )
 )
 
@@ -514,7 +491,6 @@ register(
             required_results_ids may include 'self', which would refer to the current slave.
         """,
         name="Goal.add_slave",
-        
     )
 )
 
@@ -528,7 +504,6 @@ register(
         returns = ""
         """,
         name="Goal.add_planner_slave",
-        
     )
 )
 
@@ -548,7 +523,6 @@ register(
         }
         """,
         name="Goal.add_master",
-        
     )
 )
 
@@ -569,7 +543,6 @@ register(
         }
         """,
         name="Goal.add_cron_job",
-        
     )
 )
 
@@ -585,7 +558,6 @@ register(
         returns = ""
         """,
         name="Result.add_master_result",
-        
     )
 )
 
@@ -601,7 +573,6 @@ register(
         returns = ""
         """,
         name="Result.write",
-        
     )
 )
 
@@ -620,7 +591,6 @@ register(
         }
         """,
         name="Web.search_fulltext",
-        
     )
 )
 
@@ -644,7 +614,6 @@ register(
         ]
         """,
         name="Web.search",
-        
     )
 )
 
@@ -665,7 +634,6 @@ register(
         }
         """,
         name="Web.get",
-        
     )
 )
 
@@ -687,7 +655,6 @@ register(
         }
         """,
         name="Web.post",
-        
     )
 )
 
@@ -707,7 +674,6 @@ register(
         }
         """,
         name="Event.register_reaction_rmt",
-        
     )
 )
 
@@ -727,7 +693,6 @@ register(
         }
         """,
         name="Event.register_reaction_slave",
-        
     )
 )
 
@@ -748,7 +713,6 @@ register(
         }
         """,
         name="Event.create_result",
-        
     )
 )
 
@@ -756,7 +720,9 @@ register(
 register(
     Executable(
         description="Report paradoxical information (aborts execution).",
-        body=Path(__file__) / "executable_files" / "report_report_paradoxal_information.py",
+        body=Path(__file__)
+        / "executable_files"
+        / "report_report_paradoxal_information.py",
         # NOTE: The error is correctly propagated because syscall is executed in tool
         header="""
         args = {

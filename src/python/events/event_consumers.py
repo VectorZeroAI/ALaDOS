@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 
-Event consumers, creation and loading. 
+Event consumers, creation and loading.
 
 Guide on how to add a new type of event consumer:
     1: Add it to the DB. (HAS TO USE 2 collumns)
@@ -28,19 +28,21 @@ from .types import (
     ConsumerExecuteSlave,
     ConsumerFillResult,
     Event,
-    EventConsumer
+    EventConsumer,
 )
 
 
-def load_event_consumers(conn: Conn, loop: asyncio.AbstractEventLoop) -> list[EventConsumer]:
+def load_event_consumers(
+    conn: Conn, loop: asyncio.AbstractEventLoop
+) -> list[EventConsumer]:
     """
     This function loads all the Event consumers from the DB for the consumer thread.
 
     Rules on what the subject / payload of events is and how its supposed to be sent out:
-        subject is the event identifier / type, explaining the category of the event. 
-        The payload itself will be the information on the exact event. 
+        subject is the event identifier / type, explaining the category of the event.
+        The payload itself will be the information on the exact event.
 
-    ${{data}} will be replaced with the payload at activation time, while 
+    ${{data}} will be replaced with the payload at activation time, while
     ${{subject}} will be replaced with the full event path at activation path.
 
     The actual consumer data object loading uses the build_consumer_data function,
@@ -58,18 +60,15 @@ def load_event_consumers(conn: Conn, loop: asyncio.AbstractEventLoop) -> list[Ev
         LEFT JOIN event_call_fill_result evfr ON ec.addr = evfr.addr
                  """).fetchall()
     ## NOTE : NEVER EVER CHANGE ORDER WITHOUT CHANGING THE build_consumer_data FUNCTION!!!
-    
+
     result: list[EventConsumer] = []
 
     nt = loop.run_until_complete(connect_nats())
 
     for consumer_raw in event_consumers_fetch:
-
         consumer = build_consumer_data(consumer_raw)
 
-        result.append(
-            consumer_outer(consumer, nt)
-        )
+        result.append(consumer_outer(consumer, nt))
 
     return result
 
@@ -81,35 +80,18 @@ def build_consumer_data(row: TupleRow) -> ConsumerData:
     """
     match row[1]:
         case "call_rmt":
-            return ConsumerCallRmt(
-                row[0],
-                row[1],
-                int(row[2]),
-                row[3]
-            )
-        case 'execute_slave':
-            return ConsumerExecuteSlave(
-                row[0],
-                row[1],
-                row[2],
-                row[3]
-            )
+            return ConsumerCallRmt(row[0], row[1], int(row[2]), row[3])
+        case "execute_slave":
+            return ConsumerExecuteSlave(row[0], row[1], row[2], row[3])
         case "fill_result":
-            return ConsumerFillResult(
-                row[0],
-                row[1],
-                int(row[2]),
-                row[3]
-            )
+            return ConsumerFillResult(row[0], row[1], int(row[2]), row[3])
         case _:
             raise ValueError(f"Unknown action type {row[1]}.")
 
 
-async def consumer_outer(consumer_data: ConsumerData,
-                         nt: Client) -> None:
+async def consumer_outer(consumer_data: ConsumerData, nt: Client) -> None:
     sub = await nt.subscribe(consumer_data.event_path)
     loop = asyncio.get_running_loop()
-
 
     async for event in sub.messages:
         event = Event(event.subject, event.data.decode(), nt)
@@ -122,52 +104,58 @@ async def consumer_outer(consumer_data: ConsumerData,
             case ConsumerFillResult():
                 await loop.run_in_executor(None, fill_result, event, consumer_data)
             case _:
-                raise ValueError(f"Action type unknown. Action type {consumer_data.action_type} is not found.")
+                raise ValueError(
+                    f"Action type unknown. Action type {consumer_data.action_type} is not found."
+                )
 
-        log_json({
-            'type': 'event',
-            'subtype': 'consumer',
-            'event_path': consumer_data.action_type
-        })
-
+        log_json(
+            {
+                "type": "event",
+                "subtype": "consumer",
+                "event_path": consumer_data.action_type,
+            }
+        )
 
 
 def call_rmt(event: Event, consumer_data: ConsumerCallRmt) -> None:
     conn = conn_factory()
-    consumer_data.args['data'] = event.payload
-    consumer_data.args['subject'] = event.event_path
+    consumer_data.args["data"] = event.payload
+    consumer_data.args["subject"] = event.event_path
     with conn.transaction():
         activate_as_master(consumer_data.rmt_id, conn, inputs=consumer_data.args)
     conn.close()
-
 
 
 def execute_slave(event: Event, consumer_data: ConsumerExecuteSlave) -> None:
     conn = conn_factory()
 
     instruction = consumer_data.instruction
-    instruction = instruction.replace('${{data}}', event.payload)
-    instruction = instruction.replace('${{subject}}', event.event_path)
+    instruction = instruction.replace("${{data}}", event.payload)
+    instruction = instruction.replace("${{subject}}", event.event_path)
 
     with conn.transaction():
-        conn.execute("""
+        conn.execute(
+            """
         SELECT new_slave(NULL, %s, p_slave_scope := %s);
-                     """, (instruction, consumer_data.scope))
-    conn.close() # TODO: Read psycopg docs on how to close connections correctly.
-
+                     """,
+            (instruction, consumer_data.scope),
+        )
+    conn.close()  # TODO: Read psycopg docs on how to close connections correctly.
 
 
 def fill_result(event: Event, consumer_data: ConsumerFillResult) -> None:
     conn = conn_factory()
 
-    result_str = consumer_data.result_str 
+    result_str = consumer_data.result_str
     result_str = result_str.replace("${{data}}", event.payload)
     result_str = result_str.replace("${{event}}", event.event_path)
 
     with conn.transaction():
-        conn.execute("""
+        conn.execute(
+            """
         SELECT new_result(%s, %s)
-                     """, (result_str, consumer_data.result_addr))
+                     """,
+            (result_str, consumer_data.result_addr),
+        )
 
     conn.close()
-

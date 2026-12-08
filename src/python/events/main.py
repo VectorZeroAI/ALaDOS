@@ -8,6 +8,7 @@ Future: Maybe refactor from using NATS to using some sort of handrolled structur
 Like a list of partially applied policy functions?
 But just maybe, and definetly later.
 """
+
 import asyncio
 import threading
 from typing import Coroutine
@@ -15,6 +16,7 @@ from typing import Coroutine
 from python.events.event_consumers import load_event_consumers
 from python.utils.conn_factory import conn_factory
 from .event_gens_registry import EVENT_PRODUCERS
+
 
 def event_producer_thread() -> None:
     """
@@ -44,9 +46,18 @@ def event_consumer_thread(custom_consumers: list[Coroutine[None, None, None]]) -
 
     loop.run_forever()
 
+
 def startup(custom_consumers: list[Coroutine[None, None, None]]) -> None:
     threading.Thread(target=event_producer_thread, daemon=True).start()
-    threading.Thread(target=event_consumer_thread, args=[custom_consumers,], daemon=True).start()
+    threading.Thread(
+        target=event_consumer_thread,
+        args=[
+            custom_consumers,
+        ],
+        daemon=True,
+    ).start()
     print("Startup of the event based proactivity system finished.")
-## TODO : Keep track of all the threads to be able to join them for gracefull shutdown 
+
+
+## TODO : Keep track of all the threads to be able to join them for gracefull shutdown
 ## insdead of crashing everything.

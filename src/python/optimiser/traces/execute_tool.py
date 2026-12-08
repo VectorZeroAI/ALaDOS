@@ -2,11 +2,13 @@
 """
 The file where the tracing components for execute_tool are located.
 """
+
 from psycopg.types.json import Jsonb
 
 from ...executor.types import _ExecToolMetaData, syscalls_json_db_bulk_format
 from ...types import SysCall
 from .main import conn
+
 
 def bulk_syscalls_trace(meta: _ExecToolMetaData, syscalls: list[SysCall]) -> None:
     """
@@ -16,6 +18,9 @@ def bulk_syscalls_trace(meta: _ExecToolMetaData, syscalls: list[SysCall]) -> Non
         {"syscall": s.called_id, "args": s.args} for s in syscalls
     ]
 
-    conn.execute("""
+    conn.execute(
+        """
     SELECT concat_syscalls_to_metadata_dag(%s, %s)
-                 """, (meta.slave_addr, Jsonb(array_for_db)))
+                 """,
+        (meta.slave_addr, Jsonb(array_for_db)),
+    )

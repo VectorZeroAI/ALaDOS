@@ -16,7 +16,4 @@ if description is None:
 slave_id = args["slave_id"]
 name = args.get("name")
 addr = asyncio.run(create_from_range(slave_id, start_id, end_id, description, name))
-print(json.dumps({
-    "addr": addr,
-    "name": name
-}))
+print(json.dumps({"addr": addr, "name": name}))

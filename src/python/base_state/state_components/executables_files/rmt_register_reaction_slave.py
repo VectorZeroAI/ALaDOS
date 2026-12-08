@@ -12,7 +12,7 @@ if instruction is None:
     raise ValueError("instruction not given.")
 slave_id = args["slave_id"]
 scope = args.get("scope", "general")
-consumer_addr = asyncio.run(register_reaction_slave(slave_id, event_path, instruction, scope))
-print(json.dumps({
-    "consumer_addr": consumer_addr
-}))
+consumer_addr = asyncio.run(
+    register_reaction_slave(slave_id, event_path, instruction, scope)
+)
+print(json.dumps({"consumer_addr": consumer_addr}))

@@ -21,53 +21,53 @@ class Event:
     """
     The Event class, with the send method.
     """
+
     event_path: str
     payload: str
 
-    def __init__(self,
-                       event_path: str,
-                       payload: str,
-                       nt: Client
-                       ) -> None:
+    def __init__(self, event_path: str, payload: str, nt: Client) -> None:
         self.event_path = event_path
         self.payload = payload
         self.__client = nt
 
     async def send(self) -> None:
-        await self.__client.publish(
-            self.event_path,
-            self.payload.encode()
-        )
+        await self.__client.publish(self.event_path, self.payload.encode())
 
 
 @dataclass(slots=True)
 class ConsumerCallRmt:
     event_path: str
-    action_type: Literal['call_rmt']
+    action_type: Literal["call_rmt"]
     rmt_id: ReferenceTo
     args: dict[str, str]
+
 
 @dataclass(slots=True)
 class ConsumerExecuteSlave:
     event_path: str
-    action_type: Literal['execute_slave']
+    action_type: Literal["execute_slave"]
     instruction: str
     scope: SlaveScope
+
 
 @dataclass(slots=True)
 class ConsumerFillResult:
     event_path: str
-    action_type: Literal['fill_result']
+    action_type: Literal["fill_result"]
     result_addr: int
     result_str: str
 
-ConsumerData: TypeAlias = Union[ConsumerCallRmt, ConsumerExecuteSlave, ConsumerFillResult]
+
+ConsumerData: TypeAlias = Union[
+    ConsumerCallRmt, ConsumerExecuteSlave, ConsumerFillResult
+]
 """
 The consumer data needs to be updated with each new Consumer* dataclass.
 Each Consumer* has to have event_path as str and action_type as its action_type literal. 
     TODO: reason if it actually does need that, and if false, remove it, since its kinda uselles actually,
     cause type is known from datatype directly, so its redundant information.
 """
+
 
 @dataclass(slots=True)
 class EventsConfig:

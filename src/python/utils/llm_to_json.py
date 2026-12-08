@@ -7,6 +7,7 @@ from pydantic import TypeAdapter, ValidationError
 import json
 import re
 
+
 def extract_json_block(text: str) -> str:
     """
     Extracts the last complete JSON array or object from the text.
@@ -16,7 +17,7 @@ def extract_json_block(text: str) -> str:
     end_idx = None
     end_char = None
     for i in range(len(text) - 1, -1, -1):
-        if text[i] in (']', '}'):
+        if text[i] in ("]", "}"):
             end_idx = i
             end_char = text[i]
             break
@@ -24,7 +25,7 @@ def extract_json_block(text: str) -> str:
     if end_idx is None:
         raise ValueError("No JSON object or array found in model output")
 
-    start_char = '[' if end_char == ']' else '{'
+    start_char = "[" if end_char == "]" else "{"
     stack = 0
     in_string = False
     escape = False
@@ -35,7 +36,7 @@ def extract_json_block(text: str) -> str:
         if escape:
             escape = False
             continue
-        if ch == '\\':
+        if ch == "\\":
             escape = True
             continue
         if ch == '"' and not escape:
@@ -49,7 +50,7 @@ def extract_json_block(text: str) -> str:
             stack -= 1
             if stack == 0:
                 # Found the matching opening bracket
-                candidate = text[i:end_idx+1]
+                candidate = text[i : end_idx + 1]
                 # Validate that it's parsable JSON
                 try:
                     json.loads(candidate)
@@ -63,10 +64,12 @@ def extract_json_block(text: str) -> str:
 
     raise ValueError("No valid JSON block found")
 
+
 def _sanitize(text: str) -> str:
     # Remove all control characters except tab, newline.
-    pattern = r'\\(?!\t|\n)[\x00-\x1F\x7F]'
-    return re.sub(pattern, '', text)
+    pattern = r"\\(?!\t|\n)[\x00-\x1F\x7F]"
+    return re.sub(pattern, "", text)
+
 
 def llm_to_json(input_str: str) -> ToolCallsBlock:
     json_str = extract_json_block(input_str)
@@ -81,7 +84,7 @@ def llm_to_json(input_str: str) -> ToolCallsBlock:
         return validator.validate_json(json_str)
     except ValidationError:
         # If it's a single object, wrap it in an array
-        if json_str.strip().startswith('{'):
+        if json_str.strip().startswith("{"):
             wrapped = f"[{json_str}]"
             try:
                 return validator.validate_json(wrapped)
@@ -94,7 +97,7 @@ def llm_to_json(input_str: str) -> ToolCallsBlock:
             return validator.validate_json(repaired)
         except ValidationError:
             # Try wrapping repaired object
-            if repaired.strip().startswith('{'):
+            if repaired.strip().startswith("{"):
                 wrapped_repaired = f"[{repaired}]"
                 try:
                     return validator.validate_json(wrapped_repaired)

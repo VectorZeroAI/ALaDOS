@@ -2,15 +2,15 @@
 """
 My core testing framework.
 Uses a decorator to turn classes with steps: list[ExecutorStep] into actual tests
-and runs them against actual executor thread. 
+and runs them against actual executor thread.
 
 Usage doc:
     ExecutorStep fields are self explanatory.
     Multiple LLM outputs are allowed when required, as that property is a list of strings.
     Each Step is its own Slave to be executed.
-    Each class is its own test case to be executed. 
+    Each class is its own test case to be executed.
     You are not required to name classes with Test...
-    DB is cleared between classes, e.g. test cases, not between individual Steps. 
+    DB is cleared between classes, e.g. test cases, not between individual Steps.
 
 """
 
@@ -31,10 +31,7 @@ from python.executor.main import core as executor_core
 from python.executor.queue import executor_queue
 from python.executor.types import Api
 from python.sceduler.main import setup as scheduler_setup
-from python.utils.conn_factory import (
-    Conn,
-    register_all_the_composite_types
-)
+from python.utils.conn_factory import Conn, register_all_the_composite_types
 from python.base_state.main import startup as bs_startup
 from python.events.main import startup as ev_startup
 
@@ -60,10 +57,12 @@ def _patch_connection_factories():
     import python.executor.main as executor_main
     import python.sceduler.main as scheduler_main
     import python.utils.logger as logger_mod
+
     executor_main.conn_factory = _test_conn_factory
     scheduler_main.conn_factory = _test_conn_factory
     logger_mod.conn_factory = _test_conn_factory
     import python.utils.conn_factory as conn_mod
+
     conn_mod.conn_factory_raw = _test_conn_factory_raw
 
 
@@ -127,8 +126,9 @@ def wait_for_result(db_conn: Conn, result_addr: int, timeout: float = 10.0):
 @dataclasses.dataclass
 class ExecutorStep:
     """One step of an executor test scenario."""
+
     instruction: str
-    llm_responses: List[str]                    # will be queued in order
+    llm_responses: List[str]  # will be queued in order
     expected_content_contains: Optional[str] = None
     expected_status: Optional[str] = None
     expected_knowledge_count: Optional[int] = None  # example of a DB assertion
@@ -142,12 +142,13 @@ def executor_test(cls):
 
     Replaces ${{slave_addr}} with slave addr and ${{result_addr}} with result_addr.
     """
+
     # We'll create a new class that inherits from object so pytest discovers it.
     class TestWrapper:
         @pytest.fixture(autouse=True)
         def _setup(self, global_setup, clean_database):
-            self.mock = global_setup          # the LLMMockServer instance
-            self.db = _test_conn_factory()    # fresh connection for the test
+            self.mock = global_setup  # the LLMMockServer instance
+            self.db = _test_conn_factory()  # fresh connection for the test
 
         @pytest.mark.parametrize("step", cls.steps, ids=lambda s: s.instruction)
         def test_step(self, step):
@@ -161,13 +162,16 @@ def executor_test(cls):
                 "SELECT result_addr FROM slaves WHERE addr = %s", (slave_addr,)
             )
 
-
             # Replace keys with addresses.
             # ${{slave_addr}} for slave_addr
             # ${{result_addr}} for result_addr
             for i in range(len(step.llm_responses)):
-                step.llm_responses[i] = step.llm_responses[i].replace("${{slave_addr}}", str(slave_addr))
-                step.llm_responses[i] = step.llm_responses[i].replace("${{result_addr}}", str(result_addr))
+                step.llm_responses[i] = step.llm_responses[i].replace(
+                    "${{slave_addr}}", str(slave_addr)
+                )
+                step.llm_responses[i] = step.llm_responses[i].replace(
+                    "${{result_addr}}", str(result_addr)
+                )
 
             # Enqueue responses for this step
             for resp in step.llm_responses:
@@ -204,7 +208,7 @@ def executor_test(cls):
     # Give the wrapper a nice name for pytest output
     TestWrapper.__name__ = "Test" + cls.__name__
     TestWrapper.__qualname__ = "Test" + cls.__qualname__
-    
+
     globals()[TestWrapper.__name__] = TestWrapper
     globals()[TestWrapper.__qualname__] = TestWrapper
 
@@ -230,7 +234,6 @@ def global_setup():
     threading.Thread(
         target=executor_core, args=(executor_queue, [api]), daemon=True
     ).start()
-
 
     # Clean database once at the start of the session
     conn = _test_conn_factory()
@@ -259,17 +262,25 @@ def clean_database():
 def _clean_database(conn: Conn):
     tables = [
         # Children/dependency rows first.
-        "event_call_fill_result", "event_call_execute_slave", "event_call_rmt",
+        "event_call_fill_result",
+        "event_call_execute_slave",
+        "event_call_rmt",
         "event_consumers",
-        "master_req", "slave_req", "master_load", "master_context",
+        "master_req",
+        "slave_req",
+        "master_load",
+        "master_context",
         "rmt_slaves",
-        "cronjob_once", "cronjob_loop",
+        "cronjob_once",
+        "cronjob_loop",
         # Items referenced by the rows above.
         "reusable_master_templates",
         "vector_ops",
-        "executables", "knowledge",
+        "executables",
+        "knowledge",
         "names",
-        "slaves", "masters",
+        "slaves",
+        "masters",
         "results",
         "addrs",
     ]

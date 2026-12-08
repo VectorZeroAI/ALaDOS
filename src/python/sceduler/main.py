@@ -3,10 +3,10 @@
 """
 The sceduler subsystem.
 
-Has the function setup(), which first reconstructs the state in memory from the DB, and then spawns the thread. 
+Has the function setup(), which first reconstructs the state in memory from the DB, and then spawns the thread.
 
 Consists of 1 thread, that listens on the "new_result_inserted" postgres chanell,
-Tracks which tasks are already being executed, and executes all the other tasks. 
+Tracks which tasks are already being executed, and executes all the other tasks.
 """
 
 import threading
@@ -23,10 +23,12 @@ from ..utils.logger import log_json
 
 instr_json_validator = TypeAdapter(Instr)
 
-def slave_addr_to_instr(slave_addr: int, conn: Conn) -> Instr:
-    """ resolves a slave addr to an instruction object, including context resolution. """
 
-    context_prefetch = conn.execute("""
+def slave_addr_to_instr(slave_addr: int, conn: Conn) -> Instr:
+    """resolves a slave addr to an instruction object, including context resolution."""
+
+    context_prefetch = conn.execute(
+        """
     SELECT s.instruction,
         s.master_addr,
         n.name,
@@ -35,7 +37,9 @@ def slave_addr_to_instr(slave_addr: int, conn: Conn) -> Instr:
     FROM slaves s
         LEFT JOIN names n ON n.addr = s.result_addr
     WHERE s.addr = %s;
-                                    """, (slave_addr,)).fetchone()
+                                    """,
+        (slave_addr,),
+    ).fetchone()
 
     assert context_prefetch is not None
 
@@ -45,9 +49,9 @@ def slave_addr_to_instr(slave_addr: int, conn: Conn) -> Instr:
             context_prefetch[0],
             context_prefetch[1],
             context_prefetch[2],
-            context_prefetch[4]
+            context_prefetch[4],
         ),
-        conn
+        conn,
     )
 
     instruction = Instr(
@@ -56,13 +60,14 @@ def slave_addr_to_instr(slave_addr: int, conn: Conn) -> Instr:
         master_addr=context_prefetch[1],
         context=context,
         slave_addr=slave_addr,
-        scope=context_prefetch[4]
+        scope=context_prefetch[4],
     )
 
     return instruction
 
+
 def new_slave_listener_thread():
-    """ The sceduler thread that listens to Postgres telling it what slaves are unblocked, and sceduling them for execution."""
+    """The sceduler thread that listens to Postgres telling it what slaves are unblocked, and sceduling them for execution."""
     conn = conn_factory()
     try:
         conn.execute("LISTEN slaves_ready")
@@ -83,15 +88,17 @@ def new_slave_listener_thread():
         except Exception:
             pass
 
-    log_json({
-        "type": "scheduler",
-        "subtype": "thread",
-        "status": "fatal",
-        "msg": "Scheduler thread exited for some reason!",
-        "backtrace": f"{format_exception(Exception("Backtrace"))}"
-    })
+    log_json(
+        {
+            "type": "scheduler",
+            "subtype": "thread",
+            "status": "fatal",
+            "msg": "Scheduler thread exited for some reason!",
+            "backtrace": f"{format_exception(Exception('Backtrace'))}",
+        }
+    )
     print("SCHEUDLER THREAD BROKE!!!")
-               
+
 
 def setup() -> None:
     threading.Thread(target=new_slave_listener_thread, daemon=True).start()

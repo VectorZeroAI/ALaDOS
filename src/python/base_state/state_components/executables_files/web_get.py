@@ -12,6 +12,4 @@ timeout = args.get("timeout", 10)
 return_type = args.get("return_type", "extracted")
 headers = args.get("headers", {})
 content = asyncio.run(get(slave_id, url, timeout, return_type, headers))
-print(json.dumps({
-    "content": content
-}))
+print(json.dumps({"content": content}))

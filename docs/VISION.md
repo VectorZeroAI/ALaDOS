@@ -232,6 +232,16 @@ Optionally use bulk retrieval and then bulk execution, or one at a time looping,
 its going to be slow as fuck because python anyways, so who cares.
 
 Optionally TOOLS_LOCK can be refined into `TOOLS_LOCK: dict[str, threading.Lock]` for more atomic locks on tools for less blocking.
+#### Move all tools to lua
+
+I reasoned that I could use `lupa` to integrate lua, and that lua is the greatest language for writing the tools ever, thus every tool will be written in lua, and compiled with LuaJIT.
+The integrations into the python kernel, instead of whatever I actually made right now with the library and NATs the python bullshit.
+
+Just expose lua bindings to the lua Environment based on current scope, and that's it.
+Sandboxing also derives from that to a really simple lua sandboxing, which is way easier to do then to sandbox python.
+
+So I will rewrite everything again, but this time, into just using lua tools and agent generating lua.
+That means I also abandon my DSL ideas and instead just create lua bindings/APIs
 
 #### DB side tool system rewrite [ ]
 

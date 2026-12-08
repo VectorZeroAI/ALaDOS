@@ -15,9 +15,10 @@ The lib side will have to translate to proper return type.
 """
 
 import json
+from collections.abc import Sequence
 from dataclasses import asdict
 from functools import partial
-from typing import Any, Literal, Sequence, TypeAlias, get_args
+from typing import Any, Literal, TypeAlias, get_args
 
 import httpx
 import psycopg

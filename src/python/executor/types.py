@@ -1,35 +1,32 @@
-#!/usr/bin/env python3
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum, auto
 from typing import (
     Any,
-    Callable,
     Literal,
-    Sequence,
     TypeAlias,
-    Union,
-    get_args,
     TypedDict,
+    get_args,
 )
 
 from nats.aio.client import Client
 from pydantic import JsonValue
 
-from ..types import ReferenceTo, SyscallsQueue, SysCall
+from ..types import ReferenceTo, SysCall, SyscallsQueue
 from ..utils.conn_factory import Conn
 from ..utils.uqueue import Uqueue
 from .exceptions import ContextLimitExceededError, ParadoxDetected
 
-JsonSerializable: TypeAlias = JsonValue
+JsonSerializable = JsonValue
 
-SlaveScope: TypeAlias = Literal["all", "general", "context", "task", "communication"]
-SlaveScope_: TypeAlias = Literal[*get_args(SlaveScope), "_webui"]  # pyright: ignore
+SlaveScope = Literal["all", "general", "context", "task", "communication"]
+SlaveScope_ = Literal[*get_args(SlaveScope), "_webui"]
 
-SlaveScopesList: TypeAlias = Sequence[SlaveScope]
+SlaveScopesList = Sequence[SlaveScope]
 
 
 @dataclass(slots=True)
@@ -154,16 +151,16 @@ class FinishState:
     tag: Literal[Cs.FINISH] = Cs.FINISH
 
 
-State = Union[
-    GetSlaveState,
-    ContextGetState,
-    ApiCallsState,
-    ExecuteState,
-    ContextShortState,
-    ParadoxState,
-    ErrorState,
-    FinishState,
-]
+State = (
+    GetSlaveState
+    | ContextGetState
+    | ApiCallsState
+    | ExecuteState
+    | ContextShortState
+    | ParadoxState
+    | ErrorState
+    | FinishState
+)
 
 
 class SysCallsJsonDbFormat(TypedDict):

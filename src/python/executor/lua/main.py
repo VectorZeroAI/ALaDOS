@@ -7,6 +7,7 @@ from lupa import LuaFunction, LuaRuntime, LuaTable  # TODO: Figure out how to ty
 from ...types import Addr
 from ...utils.conn_factory import Conn
 from . import fetch
+from .types import ToolFetch
 
 lua = LuaRuntime(unpack_returned_tuples=True)
 
@@ -15,17 +16,17 @@ def load_scope(scope_id: Addr, conn: Conn) -> LuaTable:
     scope: LuaTable = lua.eval("{}")
 
     tool_addrs = fetch.tool_addrs(scope_id, conn)
-    tools_db_obj = [fetch.tool(i, conn) for i in tool_addrs]
+    tools_db_obj = fetch.tools(tool_addrs, conn)
     for i in tools_db_obj:
-        scope[i.name] = lua.eval(
-            i.body,
-        )
+        register_tool(i, scope)
 
 
-def load_tool(tool_id: Addr, conn: Conn) -> LuaFunction:
+def register_tool(tool: ToolFetch, scope: LuaTable) -> LuaFunction:
     """Load lua tool"""
-    tool = fetch.tool(tool_id, conn)
-    return lua.execute(tool.body, name=tool.name)
+    raw_func = lua.eval(f"function ({', '.join(tool.args)}) \n {tool.body} end")
+    # wrapped_func = lua.eval(f"")
+    raise NotImplementedError("tool wrapping for error handling not yet implemented!")
+    scope[tool.name] = wrapped_func
 
 
 if __name__ == "__main__":

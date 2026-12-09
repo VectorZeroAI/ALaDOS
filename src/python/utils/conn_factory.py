@@ -8,6 +8,7 @@ from typing import (
     Literal,
     LiteralString,
     overload,
+    override,
 )
 
 import psycopg
@@ -19,16 +20,19 @@ from ..types import ReferenceTo
 
 
 class NoValue(RuntimeError):
-    def __init__(self, *error: str):
-        self.error = error
+    def __init__(self, *error: str):  # pyright: ignore[reportMissingSuperCall]
+        self.error: str = " ".join(error)
 
+    @override
     def __str__(self) -> str:
         return str(self.error)
 
 
 class Conn(psycopg.Connection):
     def execute_fetchval(
-        self, querry: SQL | LiteralString, params: Sequence = []
+        self,
+        querry: SQL | LiteralString,
+        params: Sequence[Any] = (),  # pyright: ignore[reportExplicitAny]
     ) -> Any:
         """
         Executes the querry and fetches a value, then returns the value.
@@ -59,7 +63,7 @@ class Conn(psycopg.Connection):
     def executemany(
         self,
         querry: SQL | LiteralString,
-        params_seq: Sequence[Sequence],
+        params_seq: Sequence[Sequence[Any]],
         returning: Literal[True],
     ) -> list[TupleRow]: ...
 
@@ -67,14 +71,14 @@ class Conn(psycopg.Connection):
     def executemany(
         self,
         querry: SQL | LiteralString,
-        params_seq: Sequence[Sequence],
+        params_seq: Sequence[Sequence[Any]],
         returning: Literal[False],
     ) -> None: ...
 
     def executemany(
         self,
         querry: SQL | LiteralString,
-        params_seq: Sequence[Sequence],
+        params_seq: Sequence[Sequence[Any]],
         returning: bool = False,
     ) -> None | Any:
         with self.cursor() as cur:
@@ -93,6 +97,9 @@ class Conn(psycopg.Connection):
         which is defined edge case and is supposed to be handled that way.
 
         "120947" -> 120947
+
+        Implementation is made via the fact that try breaks the statement on
+        first fail.
         """
 
         coearsed: list[int] = []

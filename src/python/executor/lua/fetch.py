@@ -1,0 +1,38 @@
+from ...types import Addr
+from ...utils.conn_factory import Conn
+from .types import ToolFetch
+
+
+def tool_addrs(scope_id: Addr, conn: Conn) -> list[Addr]:
+    """Fetch the tool addrs"""
+
+    fetch = conn.execute(
+        """
+        SELECT tool_addr
+        FROM scopes_tools 
+        WHERE scope_addr = %s
+        """,
+        [scope_id],
+    ).fetchall()
+    if len(fetch) == 0:
+        raise RuntimeError(f"Scope {scope_id} does not exist.")
+
+    return [i[0] for i in fetch]
+
+
+def tool(tool_id: Addr, conn: Conn) -> ToolFetch:
+    fetch = conn.execute(
+        """
+        SELECT name, body, args
+        FROM executables
+            JOIN names ON names.addr = executables.addr
+        WHERE addr = %s
+        """,
+        [tool_id],
+    ).fetchone()
+    if fetch is None:
+        raise RuntimeError(
+            f"Tool {tool_id} does not Exist or lua main load tool is broken."
+        )
+    name, body, args = fetch
+    return ToolFetch(name, body, args)

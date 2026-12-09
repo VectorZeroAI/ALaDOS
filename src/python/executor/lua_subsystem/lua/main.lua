@@ -1,3 +1,5 @@
+alados_wrapper = require()
+
 M = {}
 
 M.scopes = {}
@@ -9,7 +11,11 @@ local function register_tool_generator(scope)
     ---@param body string
     ---@return nil
     return function (name, body)
-        M.scopes[scope].name = load(body, name.." -- chunkload", "t", M.scopes[scope])
+        local tool_f, err = load(body, name.." -- chunkload", "t", M.scopes[scope])
+        if err ~= nil and tool_f ~= nil then
+            error(err)
+        end
+        M.scopes[scope][name] = tool_f
     end
 end
 

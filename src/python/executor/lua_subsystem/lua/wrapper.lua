@@ -1,14 +1,25 @@
---[[
-This is the wrapper lua function used for error hadnling.
-This assumes a global LlmGetLua(string) -> lua_code_string
-This assumes a global DOC string that contains the documentation for the scope
---]]
+local M = {}
+
+---@param f function
+---@param f_name string
+---@param env table
+---@return function
+M.alados_tool_wrap = function (f, f_name, env)
+    ---@param args any[]
+    return function (args)
+        xpcall(
+            f,
+
+        )
+    end
+end
+
 
 ---@param err string
 ---@param f_name string
 ---@param args any[]
 ---@return string
-local function construct_prompt(err, f_name, args)
+M.construct_prompt = function (err, f_name, args, DOC)
     return string.format([[
         You encountered an error and have intercepted it in the call to the tool "%s".
         Error: "%s" ; Args: "%s"
@@ -24,29 +35,22 @@ local function construct_prompt(err, f_name, args)
     )
 end
 
----@param err any
+---@param original_err any
 ---@param args any[]
 ---@param f_name string
-local function try_agentic_recover(err, args, f_name, env)
-    local err_str = tostring(err)
-    local prompt = construct_prompt(err, f_name, args)
+---@param env table
+---@param LlmGetLua function
+M.try_agentic_recover = function (original_err, args, f_name, env, LlmGetLua)
+    local original_err_str = tostring(original_err)
+    local prompt = construct_prompt(original_err, f_name, args)
 
     local recovery_code = LlmGetLua(prompt)
-    load(recovery_code, "recovery_code", "t", env)
-end
-
-
-try_agentic_recover()
-
----@param f function
----@param f_name function
----@diagnostic disable-next-line: unused-function
-function AladosToolWrap(f, f_name, env)
-    ---@param args ...any
-    return function (args)
-        xpcall(
-            f,
-            
-        )
+    local recovery_f, err = load(recovery_code, "recovery_code", "t", env)
+    if err ~= nil or recovery_f == nil then
+        error("recovery code failed to load with "..err.." original error = '"..original_err_str.."'")
     end
+
+    return M.alados_tool_wrap(recovery_f, f_name, env)(args)
 end
+
+return M

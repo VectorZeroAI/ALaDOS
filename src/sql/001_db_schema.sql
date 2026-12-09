@@ -86,7 +86,8 @@ CREATE TABLE IF NOT EXISTS knowledge (
 CREATE TABLE IF NOT EXISTS executables (
     addr ADDR,
     header TEXT NOT NULL, -- the usage manual (imperative)
-    body TEXT NOT NULL -- NOTE : Names, aka titles, are always stored in names table
+    body TEXT NOT NULL, -- NOTE : Names, aka titles, are always stored in names table
+    args TEXT[]
 );
 
 

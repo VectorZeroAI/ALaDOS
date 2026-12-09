@@ -2,23 +2,24 @@
 The lua integration main module
 """
 
-from dataclasses import dataclass
-
 from lupa import LuaFunction, LuaRuntime, LuaTable  # TODO: Figure out how to type it
 
 from ...types import Addr
 from ...utils.conn_factory import Conn
+from .types import ToolFetch
 
 lua = LuaRuntime(unpack_returned_tuples=True)
 
 
 def load_scope(scope_id: Addr, conn: Conn) -> LuaTable:
-    scope: LuaTable = lua.execute("return {}")
+    scope: LuaTable = lua.eval("{}")
 
     tool_addrs = fetch_tool_addrs(scope_id, conn)
     tools_db_obj = [fetch_tool(i, conn) for i in tool_addrs]
     for i in tools_db_obj:
-        scope[i.name]
+        scope[i.name] = lua.eval(
+            i.body,
+        )
 
 
 def fetch_tool_addrs(scope_id: Addr, conn: Conn) -> list[Addr]:
@@ -38,12 +39,6 @@ def fetch_tool_addrs(scope_id: Addr, conn: Conn) -> list[Addr]:
     return [i[0] for i in fetch]
 
 
-@dataclass(slots=True, frozen=True)
-class ToolFetch:
-    name: str
-    body: str
-
-
 def load_tool(tool_id: Addr, conn: Conn) -> LuaFunction:
     """Load lua tool"""
     tool = fetch_tool(tool_id, conn)
@@ -53,7 +48,7 @@ def load_tool(tool_id: Addr, conn: Conn) -> LuaFunction:
 def fetch_tool(tool_id: Addr, conn: Conn) -> ToolFetch:
     fetch = conn.execute(
         """
-        SELECT name, body
+        SELECT name, body, args
         FROM executables
             JOIN names ON names.addr = executables.addr
         WHERE addr = %s
@@ -64,8 +59,8 @@ def fetch_tool(tool_id: Addr, conn: Conn) -> ToolFetch:
         raise RuntimeError(
             f"Tool {tool_id} does not Exist or lua main load tool is broken."
         )
-    name, body = fetch
-    return ToolFetch(name, body)
+    name, body, args = fetch
+    return ToolFetch(name, body, args)
 
 
 if __name__ == "__main__":

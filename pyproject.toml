@@ -35,5 +35,5 @@ explicit = true
 torch = { index = "pytorch-cpu" }
 
 [tool.basedpyright]
-reportExplicidAny = "none"
+reportExplicitAny = "none"
 reportAny = "none"

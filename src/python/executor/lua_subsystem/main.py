@@ -2,14 +2,20 @@
 The lua integration main module
 """
 
-from lupa import LuaFunction, LuaRuntime, LuaTable  # TODO: Figure out how to type it
+from pathlib import Path
+
+from lupa import LuaRuntime  # TODO: Figure out how to type it
 
 from ...types import Addr
 from ...utils.conn_factory import Conn
 from . import fetch
-from .types import ToolFetch
+from .types import LuaFunction, LuaTable, ToolFetch
 
 lua = LuaRuntime(unpack_returned_tuples=True)
+
+LUASIDE_MAIN_PATH = Path(__file__) / ".." / "lua" / "main.lua"
+
+lua_main = lua.eval(LUASIDE_MAIN_PATH.read_text(), name="luaside main", mode="t")
 
 
 def load_scope(scope_id: Addr, conn: Conn) -> LuaTable:
@@ -17,16 +23,6 @@ def load_scope(scope_id: Addr, conn: Conn) -> LuaTable:
 
     tool_addrs = fetch.tool_addrs(scope_id, conn)
     tools_db_obj = fetch.tools(tool_addrs, conn)
-    for i in tools_db_obj:
-        register_tool(i, scope)
-
-
-def register_tool(tool: ToolFetch, scope: LuaTable) -> LuaFunction:
-    """Load lua tool"""
-    raw_func = lua.eval(f"function ({', '.join(tool.args)}) \n {tool.body} end")
-    # wrapped_func = lua.eval(f"")
-    raise NotImplementedError("tool wrapping for error handling not yet implemented!")
-    scope[tool.name] = wrapped_func
 
 
 if __name__ == "__main__":

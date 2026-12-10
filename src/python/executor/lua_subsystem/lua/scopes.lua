@@ -75,7 +75,9 @@ end
 ---@return table
 function Scope:new (top_doc)
     local scope = {}
-    setmetatable(scope, {__index=base_scope})
+    setmetatable(scope, {__index=base_scope, __metatable="locked"})
+    -- FIX: stdlib is mutable
+    -- FIX: tripple check sandbox quality
 
     scope.register_tool = register_tool_generator(scope)
     scope.scope_doc = scope.scope_doc.."\n\n"..top_doc

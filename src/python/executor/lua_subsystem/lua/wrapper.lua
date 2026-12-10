@@ -9,7 +9,8 @@ M.alados_tool_wrap = function (f, f_name, env)
     return function (args)
         local success, result = xpcall(
             f,
-            M.error_handler
+            M.error_handler,
+            args
         )
         if not success then
             return M.try_agentic_recover(result, args, f_name, env)
@@ -38,7 +39,7 @@ end
 ---@param f_name string
 ---@param args any[]
 ---@return string
-M.construct_prompt = function (err, f_name, args, DOC)
+M.construct_prompt = function (err, f_name, args)
     return string.format([[
         You encountered an error and have intercepted it in the call to the tool "%s".
         Error: "%s" ; Args: "%s"
@@ -50,7 +51,7 @@ M.construct_prompt = function (err, f_name, args, DOC)
         You must output a block of lua, the last block is interpreted.
         On found error, repeat the block with a correction, only last block of lua is interpred.
         ]],
-        f_name, tostring(args), err, DOC
+        f_name, tostring(args), err, M.scope_doc
     )
 end
 

@@ -35,19 +35,23 @@ local base_scope = {
     -- Functional utilities
     math = math,
     string = string,
-    table = table
+    table = table,
+
+    scope_doc = "FALLBACK DOC VISIBLE. REPORT ERROR TO USER IF YOU SEE THIS; THIS MEANS SOMETHING WENT TERRIBLY WRONG!!!",
 }
 
 Scope = {}
 
 ---@param syscalls table<string, function>
-function Scope:setup (syscalls)
+---@param syscalls_doc table<string, function>
+function Scope:setup (syscalls, syscalls_doc)
     for name, func in pairs(syscalls) do
         base_scope[name] = func
     end
+
+    base_scope.scope_doc = syscalls_doc
 end
 
-local scope_metatable = { __index = base_scope }
 
 ---@param scope table
 ---@return function
@@ -55,20 +59,22 @@ local function register_tool_generator(scope)
 
     ---@param name string
     ---@param body string
+    ---@param header string
     ---@return nil
-    return function (name, body)
+    return function (name, body, header)
         local tool_f, err = load(body, name.." -- chunkload", "t", scope)
         if err ~= nil or tool_f == nil then
             error(err)
         end
         scope[name] = alados_tool_wrap(tool_f, name, scope)
+        scope.scope_doc = scope.scope_doc.."\n\n"..header
     end
 end
 
 ---@return table
 function Scope:new ()
     local scope = {}
-    setmetatable(scope, {__index=scope_metatable})
+    setmetatable(scope, {__index=base_scope})
 
     scope.register_tool = register_tool_generator(scope)
 

@@ -38,8 +38,9 @@ end
 ---@param err string
 ---@param f_name string
 ---@param args any[]
+---@param scope table
 ---@return string
-M.construct_prompt = function (err, f_name, args)
+M.construct_prompt = function (err, f_name, args, scope)
     return string.format([[
         You encountered an error and have intercepted it in the call to the tool "%s".
         Error: "%s" ; Args: "%s"
@@ -51,26 +52,26 @@ M.construct_prompt = function (err, f_name, args)
         You must output a block of lua, the last block is interpreted.
         On found error, repeat the block with a correction, only last block of lua is interpred.
         ]],
-        f_name, tostring(args), err, M.scope_doc
+        f_name, tostring(args), err, scope.scope_doc
     )
 end
 
 ---@param original_err any
 ---@param args any[]
 ---@param f_name string
----@param env table
+---@param scope table
 ---@return any
-M.try_agentic_recover = function (original_err, args, f_name, env)
+M.try_agentic_recover = function (original_err, args, f_name, scope)
     local original_err_str = tostring(original_err)
-    local prompt = M.construct_prompt(original_err, f_name, args)
+    local prompt = M.construct_prompt(original_err, f_name, args, scope)
 
     local recovery_code = M.llm_get_lua(prompt)
-    local recovery_f, err = load(recovery_code, "recovery_code", "t", env)
+    local recovery_f, err = load(recovery_code, "recovery_code", "t", scope)
     if err ~= nil or recovery_f == nil then
         error("recovery code loading failed with "..err.." original error = '"..original_err_str.."'")
     end
 
-    return M.alados_tool_wrap(recovery_f, f_name, env)(args)
+    return M.alados_tool_wrap(recovery_f, f_name, scope)(args)
 end
 
 return M

@@ -1,10 +1,6 @@
-local alados_wrapper = require("wrapper").alados_tool_wrap
+local alados_tool_wrap = require("wrapper").alados_tool_wrap
 
-M = {}
-
-M.scopes = {}
-
-M.base_scope = {
+local base_scope = {
     -- Language primitives
     assert = assert,
     error = error,
@@ -42,9 +38,21 @@ M.base_scope = {
     table = table
 }
 
+Scope = {}
+
+---@param syscalls table<string, function>
+function Scope:setup (syscalls)
+    for name, func in pairs(syscalls) do
+        base_scope[name] = func
+    end
+end
+
+local scope_metatable = { __index = base_scope }
+
 ---@param scope table
 ---@return function
 local function register_tool_generator(scope)
+
     ---@param name string
     ---@param body string
     ---@return nil
@@ -53,17 +61,18 @@ local function register_tool_generator(scope)
         if err ~= nil or tool_f == nil then
             error(err)
         end
-        scope[name] = alados_wrapper(tool_f, name, scope)
+        scope[name] = alados_tool_wrap(tool_f, name, scope)
     end
 end
 
----@param name string
----@return nil
-M.register_scope = function (name)
+---@return table
+function Scope:new ()
     local scope = {}
-    M.scopes[name] = scope
+    setmetatable(scope, {__index=scope_metatable})
+
     scope.register_tool = register_tool_generator(scope)
-    setmetatable(scope, {__index=M.base_scope})
+
+    return scope
 end
 
-return M
+return Scope

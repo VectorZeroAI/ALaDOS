@@ -71,12 +71,14 @@ local function register_tool_generator(scope)
     end
 end
 
+---@param top_doc string
 ---@return table
-function Scope:new ()
+function Scope:new (top_doc)
     local scope = {}
     setmetatable(scope, {__index=base_scope})
 
     scope.register_tool = register_tool_generator(scope)
+    scope.scope_doc = scope.scope_doc.."\n\n"..top_doc
 
     return scope
 end

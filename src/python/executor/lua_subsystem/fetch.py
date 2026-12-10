@@ -20,7 +20,7 @@ def tool_addrs(scope_id: Addr, conn: Conn) -> list[Addr]:
     return [i[0] for i in fetch]
 
 
-def tools(tool_ids: list[Addr], conn: Conn) -> list[ToolFetch]:
+def tools(tool_addrs: list[Addr], conn: Conn) -> list[ToolFetch]:
     fetch = conn.execute(
         """
         SELECT name, body, args
@@ -28,12 +28,12 @@ def tools(tool_ids: list[Addr], conn: Conn) -> list[ToolFetch]:
             JOIN names ON names.addr = executables.addr
         WHERE addr = ANY(%s)
         """,
-        [tool_ids],
+        [tool_addrs],
     ).fetchall()
     if len(fetch) == 0:
         raise RuntimeError(
-            f"Tool {tool_ids} does not Exist or lua main load tool is broken."
+            f"Tool {tool_addrs} does not Exist or lua main load tool is broken."
         )
-    result = [ToolFetch(i.name, i.body, i.args) for i in fetch]
+    result = [ToolFetch(i[0], i[1], i[2]) for i in fetch]
 
     return result

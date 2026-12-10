@@ -13,16 +13,33 @@ from .types import LuaFunction, LuaTable, ToolFetch
 
 lua = LuaRuntime(unpack_returned_tuples=True)
 
-LUASIDE_MAIN_PATH = Path(__file__) / ".." / "lua" / "main.lua"
+LUA_SCOPES_MODULE = Path(__file__) / ".." / "lua" / "scopes.lua"
+LUA_EXECUTION_MODULE = Path(__file__) / ".." / "lua" / "execution.lua"
+LUA_WRAPPER_MODULE = Path(__file__) / ".." / "lua" / "wrapper.lua"
 
-lua_main = lua.eval(LUASIDE_MAIN_PATH.read_text(), name="luaside main", mode="t")
+lua_scopes_module = lua.eval(
+    LUA_SCOPES_MODULE.read_text(), name="luaside main", mode="t"
+)
+lua_execution_module = lua.eval(
+    LUA_EXECUTION_MODULE.read_text(), name="luaside main", mode="t"
+)
+lua_wrapper_module = lua.eval(
+    LUA_WRAPPER_MODULE.read_text(), name="luaside main", mode="t"
+)
+
+
+def setup() -> None:
+    """
+    Call the luas setups.
+    """
+    lua_wrapper_module.setup(call_llm_return_lua)  # pyright: ignore[reportUnknownMemberType, reportAttributeAccessIssue]
+    lua_scopes_module.setup(syscalls_list, syscalls_doc)  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]
+    # FIXME: get the actual values insdead of placeholders
 
 
 def load_scope(scope_id: Addr, conn: Conn) -> LuaTable:
-    scope: LuaTable = lua.eval("{}")
-
     tool_addrs = fetch.tool_addrs(scope_id, conn)
-    tools_db_obj = fetch.tools(tool_addrs, conn)
+    tools_fetch = fetch.tools(tool_addrs, conn)
 
 
 if __name__ == "__main__":

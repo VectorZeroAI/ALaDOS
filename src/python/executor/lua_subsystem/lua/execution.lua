@@ -11,6 +11,7 @@ M.execute_lua_block = function (lua_block, scope)
         error("Agents actions block failed loading with '"..err.."'")
     end
     local f = wrapper.alados_tool_wrap(block, "=agents actions", scope)
+    -- FIXME: Infinite recursion
     return f()
 end
 

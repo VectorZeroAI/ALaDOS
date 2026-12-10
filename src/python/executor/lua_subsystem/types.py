@@ -9,4 +9,7 @@ LuaTable = object
 class ToolFetch:
     name: str
     body: str
-    args: list[str]
+    header: str
+
+
+LuaBlock = str

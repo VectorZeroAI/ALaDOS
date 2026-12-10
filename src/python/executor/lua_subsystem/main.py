@@ -3,13 +3,14 @@ The lua integration main module
 """
 
 from pathlib import Path
+from typing import Any
 
 from lupa import LuaRuntime  # TODO: Figure out how to type it
 
 from ...types import Addr
 from ...utils.conn_factory import Conn
 from . import fetch
-from .types import LuaFunction, LuaTable, ToolFetch
+from .types import LuaBlock, LuaFunction, LuaTable, ToolFetch
 
 lua = LuaRuntime(unpack_returned_tuples=True)
 
@@ -37,9 +38,20 @@ def setup() -> None:
     # FIXME: get the actual values insdead of placeholders
 
 
-def load_scope(scope_id: Addr, conn: Conn) -> LuaTable:
-    tool_addrs = fetch.tool_addrs(scope_id, conn)
+def load_scope(scope_addr: Addr, conn: Conn) -> LuaTable:
+    tool_addrs = fetch.tool_addrs(scope_addr, conn)
     tools_fetch = fetch.tools(tool_addrs, conn)
+    doc = fetch.scope_doc(scope_addr, conn)
+
+    scope = lua_scopes_module.new(doc)
+    for i in tools_fetch:
+        scope.register_tool(i.name, i.body, i.header)
+
+
+def execute_lua_block(block: LuaBlock, scope: LuaTable) -> str:
+    """Execute lua block and get its return, make it string and return."""
+
+    lua_execution_module.execute_lua_block(block, scope)  # pyright: ignore[reportUnknownMemberType, reportAttributeAccessIssue]
 
 
 if __name__ == "__main__":

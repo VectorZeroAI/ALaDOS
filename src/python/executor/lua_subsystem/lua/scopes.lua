@@ -43,7 +43,7 @@ local base_scope = {
 Scope = {}
 
 ---@param syscalls table<string, function>
----@param syscalls_doc table<string, function>
+---@param syscalls_doc string
 function Scope:setup (syscalls, syscalls_doc)
     for name, func in pairs(syscalls) do
         base_scope[name] = func

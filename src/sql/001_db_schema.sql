@@ -296,7 +296,8 @@ CREATE TABLE IF NOT EXISTS metadata_dag(
 
 
 CREATE TABLE IF NOT EXISTS scopes(
-    addr ADDR
+    addr ADDR,
+    doc TEXT NOT NULL DEFAULT ''
 );
 
 

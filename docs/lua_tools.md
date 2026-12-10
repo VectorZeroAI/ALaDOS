@@ -19,9 +19,13 @@ A scope is just a list of tools that it defines, so we can lazily load and JIT t
 
 Basically we build a higher order utility to lazy + memorize the values.
 Then I just register the function that loads the globals.
-Then I just JIT tools on first use.
+Then I just JIT tools on first use. -- later, doesn't matter now
+
 
 ## Error recovery
 
 Top level restart on error works the same as in the json version.
 Inside recovery done via wrapper lua function with a bindings to python llm re prompting infrastructure
+
+## Work with DSL
+

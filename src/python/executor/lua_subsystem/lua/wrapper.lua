@@ -7,11 +7,30 @@ local M = {}
 M.alados_tool_wrap = function (f, f_name, env)
     ---@param args any[]
     return function (args)
-        xpcall(
+        local success, result = xpcall(
             f,
-
+            M.error_handler
         )
+        if not success then
+            return M.try_agentic_recover(result, args, f_name, env)
+        end
+        return result
     end
+end
+
+---@param llm_get_lua_function function
+---@return nil
+M.setup = function (llm_get_lua_function)
+    M.llm_get_lua = llm_get_lua_function
+end
+
+
+---@param err string
+M.error_handler = function (err)
+    local traceback = debug.traceback()
+    return string.format([[
+        Traceback: "%s", Error: "%s"
+    ]], traceback, err)
 end
 
 
@@ -39,15 +58,15 @@ end
 ---@param args any[]
 ---@param f_name string
 ---@param env table
----@param LlmGetLua function
-M.try_agentic_recover = function (original_err, args, f_name, env, LlmGetLua)
+---@return any
+M.try_agentic_recover = function (original_err, args, f_name, env)
     local original_err_str = tostring(original_err)
-    local prompt = construct_prompt(original_err, f_name, args)
+    local prompt = M.construct_prompt(original_err, f_name, args)
 
-    local recovery_code = LlmGetLua(prompt)
+    local recovery_code = M.llm_get_lua(prompt)
     local recovery_f, err = load(recovery_code, "recovery_code", "t", env)
     if err ~= nil or recovery_f == nil then
-        error("recovery code failed to load with "..err.." original error = '"..original_err_str.."'")
+        error("recovery code loading failed with "..err.." original error = '"..original_err_str.."'")
     end
 
     return M.alados_tool_wrap(recovery_f, f_name, env)(args)

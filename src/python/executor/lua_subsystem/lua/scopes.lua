@@ -1,23 +1,8 @@
-alados_wrapper = require()
+local alados_wrapper = require("wrapper").alados_tool_wrap
 
 M = {}
 
 M.scopes = {}
-
----@param scope string
----@return function
-local function register_tool_generator(scope)
-    ---@param name string
-    ---@param body string
-    ---@return nil
-    return function (name, body)
-        local tool_f, err = load(body, name.." -- chunkload", "t", M.scopes[scope])
-        if err ~= nil and tool_f ~= nil then
-            error(err)
-        end
-        M.scopes[scope][name] = tool_f
-    end
-end
 
 M.base_scope = {
     -- Language primitives
@@ -57,13 +42,28 @@ M.base_scope = {
     table = table
 }
 
+---@param scope table
+---@return function
+local function register_tool_generator(scope)
+    ---@param name string
+    ---@param body string
+    ---@return nil
+    return function (name, body)
+        local tool_f, err = load(body, name.." -- chunkload", "t", scope)
+        if err ~= nil or tool_f == nil then
+            error(err)
+        end
+        scope[name] = alados_wrapper(tool_f, name, scope)
+    end
+end
+
 ---@param name string
 ---@return nil
 M.register_scope = function (name)
-    M.scopes[name] = {}
-    M.scopes[name].register_tool = register_tool_generator(name)
-    setmetatable(M.scopes[name], {__index=M.base_scope})
-
+    local scope = {}
+    M.scopes[name] = scope
+    scope.register_tool = register_tool_generator(scope)
+    setmetatable(scope, {__index=M.base_scope})
 end
 
 return M

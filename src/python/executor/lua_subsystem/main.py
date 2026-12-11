@@ -43,7 +43,7 @@ def load_scope(scope_addr: Addr, conn: Conn) -> LuaTable:
     tools_fetch = fetch.tools(tool_addrs, conn)
     doc = fetch.scope_doc(scope_addr, conn)
 
-    scope = lua_scopes_module.new(doc)
+    scope = lua_scopes_module.new(doc)  # pyright: ignore[reportUnknownMemberType]
     for i in tools_fetch:
         scope.register_tool(i.name, i.body, i.header)
 

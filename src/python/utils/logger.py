@@ -1,13 +1,15 @@
-#!/usr/bin/env python3
-from ..utils.conn_factory import conn_factory
-from ..utils.uqueue import Uqueue
-from psycopg.types.json import Jsonb
 import threading
 import time
+from typing import Any
 
-global _log_conn
+from psycopg.types.json import Jsonb
 
-_logger_queue = Uqueue[dict]()
+from ..utils.conn_factory import conn_factory
+from ..utils.uqueue import Uqueue
+
+global _log_conn  # noqa: PLW0604
+
+_logger_queue = Uqueue[dict[Any, Any]]()
 
 
 def log_json(content: dict[str, str]) -> None:

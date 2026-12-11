@@ -59,7 +59,7 @@ ToolCallsBlock: TypeAlias = list[SysCall]
 
 
 @dataclass(slots=True)
-class _ExecToolMetaData:
+class ExecToolMetaData:
     """Typed dict for the metadata transfer to the executed tools."""
 
     master_addr: int
@@ -71,10 +71,10 @@ class _ExecToolMetaData:
     nats: Client
     changed_tools_names: list[str] = field(default_factory=list[str])
     changed_tools_addrs: list[ReferenceTo] = field(default_factory=list[ReferenceTo])
-    _embedder_queue: Uqueue[ReferenceTo] = field(default_factory=Uqueue[ReferenceTo])
+    embedder_queue: Uqueue[ReferenceTo] = field(default_factory=Uqueue[ReferenceTo])
 
 
-CachedTool: TypeAlias = Callable[[dict[str, Any], _ExecToolMetaData], str]
+CachedTool: TypeAlias = Callable[[dict[str, Any], ExecToolMetaData], str]
 
 
 class Cs(Enum):
@@ -146,7 +146,7 @@ class ErrorState:
 @dataclass(slots=True)
 class FinishState:
     results: list[str]
-    metadata_c: _ExecToolMetaData
+    metadata_c: ExecToolMetaData
     instr: Instr
     tag: Literal[Cs.FINISH] = Cs.FINISH
 

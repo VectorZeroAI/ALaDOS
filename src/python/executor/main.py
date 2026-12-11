@@ -10,22 +10,20 @@ import asyncio
 import threading
 import tomllib
 import traceback
+from collections.abc import Callable, Sequence
 from datetime import datetime
-from types import FunctionType
-from typing import Sequence
-
-from ..optimiser.traces import core as trace_hooks
-from ..utils.connect_nats import connect_nats
 
 from ..context.item_loaders_registry import load_item
 from ..executor.exceptions import ContextLimitExceededError, ParadoxDetected
 from ..executor.execute_tool import HEADERS_REGISTRY, execute_tool
 from ..interrupts.main import interruptable
+from ..optimiser.traces import core as trace_hooks
 from ..queue import global_interrupt_queue
 from ..sceduler.main import slave_addr_to_instr
 from ..utils.config_dir_resolver import config_dir_resolver
 from ..utils.config_handlers import load_apis_from_text
 from ..utils.conn_factory import Conn, conn_factory
+from ..utils.connect_nats import connect_nats
 from ..utils.llm_to_json import llm_to_json
 from ..utils.logger import log_json
 from ..utils.uqueue import Uqueue
@@ -33,9 +31,9 @@ from . import embedder
 from .api_calls_handler import api_calls_block
 from .cronjobs import main as cronjob_handler
 from .helpers import (
+    construct_final_write,
     fix_llm_response,
     prepare_context_shortening_prompt,
-    construct_final_write,
 )
 from .queue import (
     embedder_queue,
@@ -49,13 +47,13 @@ from .types import (
     ContextGetState,
     ContextShortState,
     ErrorState,
+    ExecToolMetaData,
     ExecuteState,
     FinishState,
     GetSlaveState,
     Instr,
     ParadoxState,
     State,
-    _ExecToolMetaData,
 )
 
 config_dir = config_dir_resolver()
@@ -64,7 +62,9 @@ config = tomllib.loads(config_file.read_text())
 
 
 @interruptable(interrupt_queue, global_interrupt_queue)
-def core(checkpoint: FunctionType, queue: Uqueue[int], apis: Sequence[Api]) -> None:
+def core(
+    checkpoint: Callable[[], None], queue: Uqueue[int], apis: Sequence[Api]
+) -> None:
     """
     The executor core, handles the execution of tasks.
     Interruptable to handle more prioritised tasks then the task currently being handled.
@@ -123,7 +123,7 @@ def core(checkpoint: FunctionType, queue: Uqueue[int], apis: Sequence[Api]) -> N
                 trace_hooks.execution_aborted(str(e), metadata_c)
                 return ("", ContextShortState(instr.slave_addr, e, instr, False))
 
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 print(f"FATAL ERROR {e}, TRACEBACK: {traceback.format_exception(e)}")
                 log_json(
                     {
@@ -178,7 +178,7 @@ def core(checkpoint: FunctionType, queue: Uqueue[int], apis: Sequence[Api]) -> N
                     checkpoint()
                     with conn.transaction():
                         instr = slave_addr_to_instr(curr.slave_addr, conn)
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001
                     log_json(
                         {
                             "type": "core",
@@ -219,7 +219,7 @@ def core(checkpoint: FunctionType, queue: Uqueue[int], apis: Sequence[Api]) -> N
                         continue
                     print(f"LLM OUTPUT: {llm_output}")
 
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001
                     log_json(
                         {
                             "type": "core",
@@ -262,7 +262,7 @@ def core(checkpoint: FunctionType, queue: Uqueue[int], apis: Sequence[Api]) -> N
                 curr = state
 
                 checkpoint()
-                metadata_c = _ExecToolMetaData(
+                metadata_c = ExecToolMetaData(
                     curr.instr.master_addr,
                     conn,
                     curr.instr.slave_addr,
@@ -305,7 +305,7 @@ def core(checkpoint: FunctionType, queue: Uqueue[int], apis: Sequence[Api]) -> N
                             trace_hooks.execution_aborted(str(paradox_e), metadata_c)
                             break
 
-                        except Exception as e:
+                        except Exception as e:  # noqa: BLE001
                             trace_hooks.tool_errored(str(e), metadata_c)
                             log_json(
                                 {
@@ -391,14 +391,14 @@ def core(checkpoint: FunctionType, queue: Uqueue[int], apis: Sequence[Api]) -> N
 
                 checkpoint()
 
-                conn.execute(
+                conn.execute(  # pyright: ignore[reportUnusedCallResult]
                     """
                 SELECT new_result(%s, %s);
                              """,
                     (result_str, curr.instr.result_addr),
                 )
 
-                items = curr.metadata_c._embedder_queue.get_all()
+                items = curr.metadata_c.embedder_queue.get_all()
                 for i in items:
                     embedder_queue.put(i)
 
@@ -458,7 +458,7 @@ def core(checkpoint: FunctionType, queue: Uqueue[int], apis: Sequence[Api]) -> N
                 curr = state
                 checkpoint()
                 with conn.transaction():
-                    conn.execute(
+                    conn.execute(  # pyright: ignore[reportUnusedCallResult]
                         """
                     UPDATE results
                         SET status = 'error'
@@ -472,7 +472,7 @@ def core(checkpoint: FunctionType, queue: Uqueue[int], apis: Sequence[Api]) -> N
                 set_next_state(GetSlaveState())
 
 
-def core_thread(queue: Uqueue, apis: Sequence[Api]) -> None:
+def core_thread(queue: Uqueue[int], apis: Sequence[Api]) -> None:
     try:
         core(
             queue, apis

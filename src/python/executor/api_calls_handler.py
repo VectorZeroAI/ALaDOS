@@ -1,17 +1,15 @@
-#!/usr/bin/env python3
-
-from typing import Callable, Sequence
-import tomllib
-import httpx
 import time
+import tomllib
+from collections.abc import Callable, Sequence
 
-from ..interrupts.main import InterruptInvokation
+import httpx
 
 from ..executor.exceptions import ContextLimitExceededError
 from ..executor.types import Api
-from ..utils.logger import log_json
-from ..utils.config_dir_resolver import config_dir_resolver
+from ..interrupts.main import InterruptInvokation
 from ..queue import global_interrupt_queue
+from ..utils.config_dir_resolver import config_dir_resolver
+from ..utils.logger import log_json
 
 config_dir = config_dir_resolver()
 config_file = config_dir / "executor.toml"
@@ -21,7 +19,7 @@ config = tomllib.loads(config_file.read_text())
 
 
 def api_calls_block(
-    api_specs: Sequence[Api], checkpoint: Callable, prompt: str
+    api_specs: Sequence[Api], checkpoint: Callable[[], None], prompt: str
 ) -> str | None:
     """
     The api calls block. Returns None if no API worked. Returns llm_result str if one API worked.

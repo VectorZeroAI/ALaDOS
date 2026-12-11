@@ -5,12 +5,12 @@ The file where the tracing components for execute_tool are located.
 
 from psycopg.types.json import Jsonb
 
-from ...executor.types import _ExecToolMetaData, syscalls_json_db_bulk_format
+from ...executor.types import ExecToolMetaData, syscalls_json_db_bulk_format
 from ...types import SysCall
 from .main import conn
 
 
-def bulk_syscalls_trace(meta: _ExecToolMetaData, syscalls: list[SysCall]) -> None:
+def bulk_syscalls_trace(meta: ExecToolMetaData, syscalls: list[SysCall]) -> None:
     """
     Bulk appends syscalls to the DB trace of execution, for _execute_tool.
     """

@@ -22,7 +22,7 @@ from ALaDOS.lib import Context, Event, Executables, Goal, Knowledge, Report, Res
 from ALaDOS.lib._.main import batch_call, syscall as SyscallSpec
 from python.executor.execute_tool import execute_syscall
 from python.executor.queue import syscalls_queue_dict_per_slave
-from python.executor.types import _ExecToolMetaData
+from python.executor.types import ExecToolMetaData
 from python.types import SysCall
 from python.utils.conn_factory import conn_factory
 
@@ -150,7 +150,7 @@ class _Dispatcher:
                 or 0
             )
             args = json.loads(msg.data.decode())
-            meta = _ExecToolMetaData(
+            meta = ExecToolMetaData(
                 master_addr=master_addr,
                 conn=self._db,
                 slave_addr=slave_addr,

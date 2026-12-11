@@ -8,7 +8,7 @@ import pytest
 
 from python.executor.execute_tool import ToolsManager
 from python.executor.queue import syscalls_queue_dict_per_slave
-from python.executor.types import _ExecToolMetaData
+from python.executor.types import ExecToolMetaData
 from python.utils.conn_factory import Conn, conn_factory, conn_factory_raw
 from python.helpers import ensure_schema_applied as normal_schema
 
@@ -81,7 +81,7 @@ def meta(db):
     tools_manager.conn = db
 
     try:
-        yield _ExecToolMetaData(
+        yield ExecToolMetaData(
             master_addr=master_addr,
             conn=db,
             slave_addr=slave_addr,

@@ -13,13 +13,13 @@ prompting improvement of function descriptions and or headers.
 from psycopg.types.json import Jsonb
 
 from ...executor.types import (
-    _ExecToolMetaData,
+    ExecToolMetaData,
 )
 from ...types import ToolCall
 from .main import conn
 
 
-def tool_executing(meta: _ExecToolMetaData, tool_call: ToolCall) -> None:
+def tool_executing(meta: ExecToolMetaData, tool_call: ToolCall) -> None:
     """
     Traces the tool call.
     """
@@ -31,7 +31,7 @@ def tool_executing(meta: _ExecToolMetaData, tool_call: ToolCall) -> None:
     )
 
 
-def new_execution(meta: _ExecToolMetaData) -> None:
+def new_execution(meta: ExecToolMetaData) -> None:
     """
     Inits the metadata_dag tracing by inserting the starting data to be then later appended to.
 
@@ -45,7 +45,7 @@ def new_execution(meta: _ExecToolMetaData) -> None:
     )
 
 
-def tool_errored(error: str, meta: _ExecToolMetaData) -> None:
+def tool_errored(error: str, meta: ExecToolMetaData) -> None:
     """
     Register tool error from ExecuteState, for core.
     """
@@ -57,7 +57,7 @@ def tool_errored(error: str, meta: _ExecToolMetaData) -> None:
     )
 
 
-def execution_aborted(error: str, meta: _ExecToolMetaData) -> None:
+def execution_aborted(error: str, meta: ExecToolMetaData) -> None:
     """
     The hook for tracing the abortion of execution of the core due to error.
     """

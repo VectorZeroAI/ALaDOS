@@ -1,11 +1,12 @@
-#!/usr/bin/env python3
 from __future__ import annotations
 
-from json_repair import repair_json
-from ..executor.types import ToolCallsBlock
-from pydantic import TypeAdapter, ValidationError
 import json
 import re
+
+from json_repair import repair_json
+from pydantic import TypeAdapter, ValidationError
+
+from ..executor.types import ToolCallsBlock
 
 
 def extract_json_block(text: str) -> str:
@@ -77,7 +78,7 @@ def llm_to_json(input_str: str) -> ToolCallsBlock:
     print(f"extracted json block = {json_str}")
 
     validator = TypeAdapter(ToolCallsBlock)
-    validator.rebuild()
+    validator.rebuild()  # pyright: ignore[reportUnusedCallResult]
 
     # Attempt direct validation
     try:

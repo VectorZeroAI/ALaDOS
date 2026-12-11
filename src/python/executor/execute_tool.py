@@ -26,7 +26,7 @@ from .types import (
     ReferenceTo,
     SlaveScope_,
     SlaveScopesList,
-    _ExecToolMetaData,
+    ExecToolMetaData,
 )
 
 SYSCALL_REGISTRY: dict[str, Callable] = {}
@@ -101,12 +101,12 @@ def register_tool(name: str | None = None, scope: SlaveScopesList = ["general"])
     return decorator
 
 
-def execute_syscall(call: SysCall, _meta: _ExecToolMetaData) -> str:
+def execute_syscall(call: SysCall, _meta: ExecToolMetaData) -> str:
     """Executes a syscall from syscalls table"""
     return SYSCALL_REGISTRY[call.called_id](**call.args, _meta=_meta)
 
 
-def execute_tool(call: SysCall, _meta: _ExecToolMetaData) -> str:
+def execute_tool(call: SysCall, _meta: ExecToolMetaData) -> str:
     """Execute function from DB"""
     return ToolsManager()[call.called_id](call.args, _meta)
 
@@ -249,7 +249,7 @@ def _execute_tool(
     file: _TemporaryFileWrapper,
     addr: ReferenceTo,
     kwargs: dict[str, Any],
-    _meta: _ExecToolMetaData,
+    _meta: ExecToolMetaData,
 ) -> str:
     """
     Executes the given tool body from the DB.

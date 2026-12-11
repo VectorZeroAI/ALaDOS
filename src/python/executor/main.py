@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 The main executor file.
 Contains the core function, as well the cores startup logic.

@@ -12,7 +12,7 @@ from ..utils.config_dir_resolver import config_dir_resolver
 from ..utils.logger import log_json
 
 config_dir = config_dir_resolver()
-config_file = config_dir / "executor.toml"
+config_file = config_dir / "executor.toml"  # TODO: rewrite config in lua
 if not config_file.exists():
     raise ValueError(f"CONFIGUATION FILE {config_file} NOT FOUND !!!!")
 config = tomllib.loads(config_file.read_text())

@@ -34,7 +34,9 @@ def setup() -> None:
     Call the luas setups.
     """
     lua_scopes_module.setup(SYSCALL_REGISTRY, HEADERS_REGISTRY["all"])  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]
-    # FIXME: Actual enforce the different builtin scopes
+    ## FIXME: Actual enforce the different builtin scopes
+    ## Progress: Partially done. Split syscalls registry apart to do its actualy correctly.
+    ## Headers registry is still not correctly representative of how the scoping works now
 
 
 def load_scope(scope_addr: Addr, conn: Conn) -> LuaTable:
@@ -46,6 +48,21 @@ def load_scope(scope_addr: Addr, conn: Conn) -> LuaTable:
     # HACK: Didnt type, figure out how to type
     for i in tools_fetch:
         scope.register_tool(i.name, i.body, i.header)
+
+
+class ScopesStore:
+    """
+    Scopes singleton object responsible for loading scopes, storing scopes, and retrieving scopes.
+
+    Does lazy loading of scopes
+    And reload of tools inside scopes on change
+
+    Does hot realoading of scopes
+
+    Chaning a tool and expecting its changes to apply in the same turn is still not supported.
+
+    TODO: Repurpose logic from ToolManager in ..execute_tool.py
+    """
 
 
 def execute_lua_block(block: LuaBlock, scope: LuaTable) -> str:

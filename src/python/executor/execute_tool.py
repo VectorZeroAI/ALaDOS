@@ -13,7 +13,7 @@ from tempfile import (
     NamedTemporaryFile,
 )
 from threading import RLock
-from typing import Any, ParamSpec, TypeVar, get_args
+from typing import Any, get_args
 from warnings import deprecated
 
 from ..optimiser.traces import execute_tool as trace_hooks
@@ -27,7 +27,9 @@ from .types import (
     SlaveScopesList,
 )
 
-SYSCALL_REGISTRY: dict[str, Callable[..., Any]] = {}
+type Scope = dict[str, Callable[..., Any] | "Scope"]
+
+SYSCALL_REGISTRY: Scope = {}
 HEADERS_REGISTRY: dict[str, str] = {}
 
 TOOL_USAGE_INSTRUCTION = """
@@ -66,26 +68,28 @@ def _construct_header(func: Callable[..., Any], name: str | None = None) -> str:
     return signature_str
 
 
-P = ParamSpec("P")
-R = TypeVar("R")
+# P = ParamSpec("P")
+# R = TypeVar("R")
 
 
 def register_tool(name: str | None = None, scope: SlaveScopesList | None = None):
     if scope is None:
         scope = ["general"]
 
-    def decorator(func: Callable[P, R]) -> Callable[P, R]:
-        SYSCALL_REGISTRY[name or func.__name__] = func
+    def decorator[P, R](func: Callable[P, R]) -> Callable[P, R]:
         header = _construct_header(func, name)
+
+        if "general" in scope:
+            SYSCALL_REGISTRY[name or func.__name__] = func
+            scope.remove("general")
+
         for i in scope:
             HEADERS_REGISTRY[i] = "\n\n".join([HEADERS_REGISTRY[i], header])
+            SYSCALL_REGISTRY[i] = func
             # BUG : No tool names match because of header resolving hardcoded
             # VS Executor resolving the DB name
             # NOTE: Not applicable for the lua system
-        HEADERS_REGISTRY["all"] = "\n\n".join([HEADERS_REGISTRY["all"], header])
 
-        # Special internal thingis here.
-        HEADERS_REGISTRY["_webui"] = HEADERS_REGISTRY["general"]
         return func
 
     return decorator
@@ -102,7 +106,7 @@ def execute_tool(call: SysCall, _meta: ExecToolMetaData) -> str:
     return ToolsManager()[call.called_id](call.args, _meta)
 
 
-@deprecated("This is deprecated infavour of lua system")
+@deprecated("this is deprecated in favour of lua execution system")
 class ToolsManager:
     """
     Singleton class of ToolManager,
@@ -235,158 +239,6 @@ def check_invalid_syscall(
         raise NotImplementedError(
             "Usage of tools edited in the same slave is not allowed ! It must be outsourced to a different Slave !"
         )
-
-
-def _execute_tool(
-    file: _TemporaryFileWrapper,
-    addr: ReferenceTo,
-    kwargs: dict[str, Any],
-    _meta: ExecToolMetaData,
-) -> str:
-    """
-    Executes the given tool body from the DB.
-
-    The tool is generally structured the same way as the syscall, except it gets file and not id.
-    """
-    try:
-        if "timeout" in kwargs:
-            timeout = kwargs.pop("timeout")
-        else:
-            timeout = 5
-
-        kwargs["slave_id"] = _meta.slave_addr
-        kwargs["master_id"] = _meta.master_addr
-
-        kwargs_str: str = json.dumps(kwargs)
-
-        process = subprocess.Popen(
-            ["python3", file.name],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-        )
-        if process.stdin is not None:
-            process.stdin.write(kwargs_str)
-            process.stdin.close()
-        else:
-            log_json(
-                {
-                    "type": "core",
-                    "subtype": "tool_execution",
-                    "status": "error",
-                    "msg": "Process.stdin is None, unable to write.",
-                }
-            )
-            raise RuntimeError(
-                "Unable to execute, process.stdin is none, call the developer!"
-            )
-
-        start = time.time()
-
-        syscall_queue = _meta.syscalls_queue
-        changed_tool_names, changed_tools_addrs = (
-            _meta.changed_tools_names,
-            _meta.changed_tools_addrs,
-        )
-
-        loop = asyncio.new_event_loop()
-
-        stdout: str = ""
-        stderr: str = ""
-
-        syscalls: list[SysCall] = []
-
-        while process.poll() is None:
-            if time.time() - start > timeout:
-                process.kill()
-                process.wait()
-                raise TimeoutError("Process Timed out.")
-
-            try:
-                out_chunk, err_chunk = process.communicate(timeout=0.05)
-                stdout = stdout + out_chunk
-                stderr = stderr + err_chunk
-            except subprocess.TimeoutExpired:
-                pass
-
-            for i in syscall_queue.get_all():
-                check_invalid_syscall(
-                    i[0], changed_tool_names, changed_tools_addrs, _meta.conn
-                )
-
-                syscalls.append(i[0])
-
-                ret = execute_syscall(i[0], _meta)
-
-                loop.run_until_complete(i[1].respond(ret.encode()))
-
-                t_name, t_addr = tools_changed(i[0], ret, _meta.conn)
-
-                if t_name:
-                    changed_tool_names.append(t_name)
-                if t_addr:
-                    changed_tools_addrs.append(t_addr)
-
-        trace_hooks.bulk_syscalls_trace(_meta, syscalls)
-
-        loop.close()
-
-        out_chunk, err_chunk = process.communicate(timeout=0.3)
-
-        stdout = stdout + out_chunk
-        stderr = stderr + err_chunk
-
-        if not stdout:
-            log_json(
-                {
-                    "type": "core",
-                    "subtype": "tool_execution",
-                    "status": "error",
-                    "msg": "STDOUT IS NONE",
-                }
-            )
-            stdout = "<Empty>"
-
-        if not stderr:
-            if process.poll() != 0:
-                log_json(
-                    {
-                        "type": "core",
-                        "subtype": "tool_execution",
-                        "status": "warning",
-                        "msg": "STDERR IS NONE",
-                    }
-                )
-            stderr = "<Empty>"
-
-        if process.poll() != 0:
-            log_json(
-                {
-                    "type": "core",
-                    "subtype": "tool_execution",
-                    "status": "error",
-                    "msg": f"Tool failed with exit code {process.poll()}, output: {stdout} and error {stderr}.",
-                }
-            )
-            raise RuntimeError(
-                f"Tool failed with exit code {process.poll()}, output: {stdout} and error {stderr}."
-            )
-
-        return f"Executed tool, and got output: {stdout}{f'; and error output: {stderr}' if stderr else ''}."
-    except Exception as e:
-        with suppress(Exception):
-            process.kill()  # pyright: ignore[reportPossiblyUnboundVariable]
-            loop.close()  # pyright: ignore[reportPossiblyUnboundVariable]
-        log_json(
-            {
-                "status": "fatal",
-                "type": "_execute_tool",
-                "exception": str(e),
-                "traceback": str(traceback.format_exception(e)),
-            }
-        )
-        raise
 
 
 # register all the tools

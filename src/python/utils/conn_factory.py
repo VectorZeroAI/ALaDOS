@@ -1,5 +1,4 @@
-#!/usr/bin/env python3
-
+# pyright: reportImportCycles=none
 import os
 from collections.abc import Iterable, Sequence
 from traceback import format_exception
@@ -308,4 +307,4 @@ async def async_conn_factory_raw(db_name: str | None = None) -> psycopg.AsyncCon
     return conn
 
 
-from .logger import log_json  # noqa F402
+from .logger import log_json

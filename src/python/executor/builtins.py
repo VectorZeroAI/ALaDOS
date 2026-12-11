@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 The giant file where all the built in tools are located.
 
@@ -53,9 +52,9 @@ from .cronjobs.types import Cronjob, CronjobActions
 from .embedder import embedder
 from .exceptions import ParadoxDetected
 from .execute_tool import ToolsManager, register_tool
-from .types import ReferenceTo, SlaveScope, ExecToolMetaData
+from .types import ExecToolMetaData, ReferenceTo, SlaveScope
 
-ActionConfirmation: TypeAlias = str
+ActionConfirmation = str
 
 ALL = get_args(SlaveScope)
 
@@ -82,7 +81,7 @@ def k_create(
                  """,
         (addr, content),
     )
-    conn.execute(
+    conn.execute(  # pyright: ignore[reportUnusedCallResult]
         """
     INSERT INTO vector_ops (addr_k, description) VALUES (%s, %s);
                  """,
@@ -90,7 +89,7 @@ def k_create(
     )
 
     if name:
-        conn.execute("INSERT INTO names (addr, name) VALUES (%s, %s);", (addr, name))
+        conn.execute("INSERT INTO names (addr, name) VALUES (%s, %s);", (addr, name))  # pyright: ignore[reportUnusedCallResult]
 
     _meta.embedder_queue.put(addr)
 
@@ -188,7 +187,7 @@ def execute_tool_builtin_func(
     _meta: ExecToolMetaData,
     id: Addr | str,
     timeout: int = 10,
-    kwargs: dict | None = None,
+    kwargs: dict[str, Any] | None = None,
 ) -> str:
     """
     Executes a tool by id.

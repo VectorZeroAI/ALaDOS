@@ -32,7 +32,7 @@ class Conn(psycopg.Connection):
     def execute_fetchval(
         self,
         querry: SQL | LiteralString,
-        params: Sequence[Any] = (),  # pyright: ignore[reportExplicitAny]
+        params: Sequence[Any] = (),
     ) -> Any:
         """
         Executes the querry and fetches a value, then returns the value.
@@ -93,7 +93,7 @@ class Conn(psycopg.Connection):
 
     def coearse(self, item: Iterable[str]) -> tuple[list[int], list[str]]:
         """
-        Tries to coerse the string into an int,
+        Tries to coerse the list of strings into ints,
         which is defined edge case and is supposed to be handled that way.
 
         "120947" -> 120947
@@ -114,8 +114,8 @@ class Conn(psycopg.Connection):
 
         item_list = list(item)
         for i in range(len(item_list), 0, -1):
-            if i in coearsed_worked:
-                item_list.pop(i)
+            if i in coearsed_worked:  # pyright: ignore[reportUnnecessaryContains]
+                item_list.pop(i)  # pyright: ignore[reportUnusedCallResult]
 
         return (coearsed, item_list)
 

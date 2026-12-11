@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Cores tracing file.
 Contains all the functions used by the core to store execution traces.
@@ -12,26 +11,23 @@ prompting improvement of function descriptions and or headers.
 
 from psycopg.types.json import Jsonb
 
-from ...executor.types import (
-    ExecToolMetaData,
-)
-from ...types import ToolCall
+from ...types import Addr, ToolCall
 from .main import conn
 
 
-def tool_executing(meta: ExecToolMetaData, tool_call: ToolCall) -> None:
+def tool_executing(slave_addr: Addr, tool_call: ToolCall) -> None:
     """
     Traces the tool call.
     """
     conn.execute(
         """
     SELECT tool_executing_trace(%s, %s, %s);
-                 """,
-        (meta.slave_addr, tool_call.called_id, Jsonb(tool_call.args)),
+        """,
+        [slave_addr, tool_call.called_id, Jsonb(tool_call.args)],
     )
 
 
-def new_execution(meta: ExecToolMetaData) -> None:
+def new_execution(slave_addr: Addr) -> None:
     """
     Inits the metadata_dag tracing by inserting the starting data to be then later appended to.
 
@@ -40,12 +36,12 @@ def new_execution(meta: ExecToolMetaData) -> None:
     conn.execute(
         """
     SELECT new_execution_trace(%s);
-                 """,
-        (meta.slave_addr,),
+        """,
+        [slave_addr],
     )
 
 
-def tool_errored(error: str, meta: ExecToolMetaData) -> None:
+def tool_errored(error: str, slave_addr: Addr) -> None:
     """
     Register tool error from ExecuteState, for core.
     """
@@ -53,11 +49,11 @@ def tool_errored(error: str, meta: ExecToolMetaData) -> None:
         """
     SELECT tool_errored_trace(%s, %s);
                  """,
-        (error, meta.slave_addr),
+        [error, slave_addr],
     )
 
 
-def execution_aborted(error: str, meta: ExecToolMetaData) -> None:
+def execution_aborted(error: str, slave_addr: Addr) -> None:
     """
     The hook for tracing the abortion of execution of the core due to error.
     """
@@ -65,5 +61,5 @@ def execution_aborted(error: str, meta: ExecToolMetaData) -> None:
         """
     SELECT execution_aborted_trace(%s, %s)
                  """,
-        (error, meta.slave_addr),
+        [error, slave_addr],
     )

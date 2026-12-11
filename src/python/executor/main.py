@@ -277,7 +277,7 @@ def core(
 
                 checkpoint()
                 with conn.transaction():
-                    trace_hooks.new_execution(metadata_c)
+                    trace_hooks.new_execution(metadata_c.slave_addr)
 
                     checkpoint()
                     for i, call in enumerate(
@@ -286,7 +286,7 @@ def core(
                         checkpoint()
                         try:
                             with conn.transaction():
-                                trace_hooks.tool_executing(metadata_c, call)
+                                trace_hooks.tool_executing(metadata_c.slave_addr, call)
                                 checkpoint()
                                 results.append(execute_tool(call, metadata_c))
 
@@ -301,11 +301,13 @@ def core(
                                 )
                             )
                             checkpoint()
-                            trace_hooks.execution_aborted(str(paradox_e), metadata_c)
+                            trace_hooks.execution_aborted(
+                                str(paradox_e), metadata_c.slave_addr
+                            )
                             break
 
                         except Exception as e:  # noqa: BLE001
-                            trace_hooks.tool_errored(str(e), metadata_c)
+                            trace_hooks.tool_errored(str(e), metadata_c.slave_addr)
                             log_json(
                                 {
                                     "type": "core",

@@ -1,28 +1,26 @@
-#!/usr/bin/env python3
-
 from dataclasses import dataclass, field
-from typing import Literal, Protocol, TypeAlias, Union
+from typing import Literal, Protocol
 
 from nats.aio.msg import Msg
 from pydantic import JsonValue
 
 from .utils.uqueue import Uqueue
 
-ValidTables: TypeAlias = Union[
-    Literal["executables"],
-    Literal["knowledge"],
-    Literal["addrs"],
-    Literal["results"],
-    Literal["slaves"],
-    Literal["masters"],
-    Literal["slave_req"],
-    Literal["names"],
-    Literal["logs"],
-    Literal["master_context"],
-    Literal["master_load"],
+ValidTables = Literal[
+    "executables",
+    "knowledge",
+    "addrs",
+    "results",
+    "slaves",
+    "masters",
+    "slave_req",
+    "names",
+    "logs",
+    "master_context",
+    "master_load",
 ]
 
-ReferenceTo: TypeAlias = int
+ReferenceTo = int
 
 
 @dataclass(slots=True)
@@ -35,10 +33,10 @@ class SysCall:
     args: dict[str, JsonValue] = field(default_factory=dict[str, JsonValue])
 
 
-ToolCall: TypeAlias = SysCall
+ToolCall = SysCall
 
-SyscallsQueue: TypeAlias = Uqueue[tuple[SysCall, Msg]]
-SyscallsQueues: TypeAlias = dict[int, SyscallsQueue]
+SyscallsQueue = Uqueue[tuple[SysCall, Msg]]
+SyscallsQueues = dict[int, SyscallsQueue]
 
 
 class SingletonMeta(type):
@@ -78,5 +76,5 @@ class CacheManager[T_i, T_o](Protocol):
     def __getitem__(self, item: T_i) -> T_o: ...
 
 
-Name: TypeAlias = str
-Addr: TypeAlias = int
+Name = str
+Addr = int

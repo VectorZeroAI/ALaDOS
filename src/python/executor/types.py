@@ -55,7 +55,7 @@ class Instr:
     scope: SlaveScope_
 
 
-ToolCallsBlock: TypeAlias = list[SysCall]
+ToolCallsBlock = list[SysCall]
 
 
 @dataclass(slots=True)
@@ -74,7 +74,7 @@ class ExecToolMetaData:
     embedder_queue: Uqueue[ReferenceTo] = field(default_factory=Uqueue[ReferenceTo])
 
 
-CachedTool: TypeAlias = Callable[[dict[str, Any], ExecToolMetaData], str]
+CachedTool = Callable[[dict[str, Any], ExecToolMetaData], str]
 
 
 class Cs(Enum):
@@ -168,4 +168,4 @@ class SysCallsJsonDbFormat(TypedDict):
     args: JsonValue
 
 
-type syscalls_json_db_bulk_format = list[SysCallsJsonDbFormat]
+type SyscallsJsonDbBulkFormat = list[SysCallsJsonDbFormat]

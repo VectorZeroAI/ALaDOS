@@ -6,7 +6,7 @@ import re
 SearchAndReplaceBlock: TypeAlias = str
 
 
-def _sr_block_parser(sr_block: SearchAndReplaceBlock) -> tuple[str, str]:
+def sr_block_parser(sr_block: SearchAndReplaceBlock) -> tuple[str, str]:
     """
     retuns (search, replacement)
     search and replace blocks outputten by the model parser that retuns a list of strings and their replacements.

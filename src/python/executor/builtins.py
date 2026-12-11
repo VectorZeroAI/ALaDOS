@@ -17,7 +17,7 @@ import json
 from collections.abc import Sequence
 from dataclasses import asdict
 from functools import partial
-from typing import Any, Literal, TypeAlias, get_args
+from typing import Any, Literal, get_args
 
 import httpx
 import psycopg
@@ -40,11 +40,11 @@ from ..rmt.main import (
     insert_node,
     serialize,
 )
-from ..types import Addr, Name
+from ..types import Addr, Name, ReferenceTo
 from ..utils.conn_factory import NoValue
 from ..utils.logger import log_json
 from ..utils.occ_functions import occ_check, update_timestamp
-from ..utils.sr_edit import SearchAndReplaceBlock, _sr_block_parser
+from ..utils.sr_edit import SearchAndReplaceBlock, sr_block_parser
 from .comms import httpsystem
 from .comms.searxng import SearxngSearcher
 from .cronjobs.parser import insert_cronjob
@@ -52,7 +52,7 @@ from .cronjobs.types import Cronjob, CronjobActions
 from .embedder import embedder
 from .exceptions import ParadoxDetected
 from .execute_tool import ToolsManager, register_tool
-from .types import ExecToolMetaData, ReferenceTo, SlaveScope
+from .types import ExecToolMetaData, SlaveScope
 
 ActionConfirmation = str
 
@@ -132,7 +132,7 @@ def k_edit(
                              """,
             (addr,),
         )
-        search, replace = _sr_block_parser(content_change)
+        search, replace = sr_block_parser(content_change)
         new_k = old_k.replace(search, replace)
         conn.execute(
             """
@@ -148,7 +148,7 @@ def k_edit(
                              """,
             (addr,),
         )
-        search, replace = _sr_block_parser(description_change)
+        search, replace = sr_block_parser(description_change)
         new_d = old_d.replace(search, replace)
         conn.execute(
             """
@@ -312,7 +312,7 @@ def edit_tool(
         )
         assert isinstance(old_body, str)
 
-        search, replacement = _sr_block_parser(body_change)
+        search, replacement = sr_block_parser(body_change)
 
         new_body = old_body.replace(search, replacement)
 
@@ -331,7 +331,7 @@ def edit_tool(
         )
         assert isinstance(old_header, str)
 
-        search, replacement = _sr_block_parser(header_change)
+        search, replacement = sr_block_parser(header_change)
 
         new_header = old_header.replace(search, replacement)
 

@@ -12,7 +12,7 @@ from ..utils.logger import log_json
 from ..executor.types import SlaveScope, SlaveScope_
 from ..types import ReferenceTo
 from ..utils.conn_factory import Conn
-from ..utils.sr_edit import SearchAndReplaceBlock, _sr_block_parser
+from ..utils.sr_edit import SearchAndReplaceBlock, sr_block_parser
 from .dsl import parse, serialise
 
 
@@ -556,7 +556,7 @@ def edit_instruction(
         "SELECT instruction FROM rmt_slaves WHERE addr = %s", (node_id,)
     )
 
-    search, replace = _sr_block_parser(sr_block)
+    search, replace = sr_block_parser(sr_block)
 
     assert isinstance(instruction, str)
 

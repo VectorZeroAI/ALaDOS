@@ -3,14 +3,14 @@ The lua integration main module
 """
 
 from pathlib import Path
-from typing import Any
 
 from lupa import LuaRuntime  # TODO: Figure out how to type it
 
 from ...types import Addr
 from ...utils.conn_factory import Conn
+from ..execute_tool import HEADERS_REGISTRY, SYSCALL_REGISTRY
 from . import fetch
-from .types import LuaBlock, LuaFunction, LuaTable, ToolFetch
+from .types import LuaBlock, LuaTable
 
 lua = LuaRuntime(unpack_returned_tuples=True)
 
@@ -33,9 +33,8 @@ def setup() -> None:
     """
     Call the luas setups.
     """
-    lua_wrapper_module.setup(call_llm_return_lua)  # pyright: ignore[reportUnknownMemberType, reportAttributeAccessIssue]
-    lua_scopes_module.setup(syscalls_list, syscalls_doc)  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]
-    # FIXME: get the actual values insdead of placeholders
+    lua_scopes_module.setup(SYSCALL_REGISTRY, HEADERS_REGISTRY["all"])  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]
+    # FIXME: Actual enforce the different builtin scopes
 
 
 def load_scope(scope_addr: Addr, conn: Conn) -> LuaTable:
@@ -43,15 +42,20 @@ def load_scope(scope_addr: Addr, conn: Conn) -> LuaTable:
     tools_fetch = fetch.tools(tool_addrs, conn)
     doc = fetch.scope_doc(scope_addr, conn)
 
-    scope = lua_scopes_module.new(doc)  # pyright: ignore[reportUnknownMemberType]
+    scope = lua_scopes_module.new(doc)  # pyright: ignore[reportUnknownMemberType, reportAttributeAccessIssue]
+    # HACK: Didnt type, figure out how to type
     for i in tools_fetch:
         scope.register_tool(i.name, i.body, i.header)
 
 
 def execute_lua_block(block: LuaBlock, scope: LuaTable) -> str:
     """Execute lua block and get its return, make it string and return."""
+    result = lua_execution_module.execute_lua_block(block, scope)  # pyright: ignore[reportUnknownMemberType, reportAttributeAccessIssue]
 
-    lua_execution_module.execute_lua_block(block, scope)  # pyright: ignore[reportUnknownMemberType, reportAttributeAccessIssue]
+    print(
+        f"Lua debug preparation, return of the lua_execution module is, {result} of type {type(result)}"
+    )
+    return str(result)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-
 import asyncio
 import inspect
 import json
@@ -8,48 +6,37 @@ import subprocess
 import time
 import traceback
 from collections import OrderedDict
+from collections.abc import Callable
 from contextlib import suppress
 from functools import partial
 from tempfile import (
     NamedTemporaryFile,
-    _TemporaryFileWrapper,
 )
 from threading import RLock
-from typing import Any, Callable, ParamSpec, TypeVar, get_args
+from typing import Any, ParamSpec, TypeVar, get_args
+from warnings import deprecated
 
 from ..optimiser.traces import execute_tool as trace_hooks
-from ..types import SysCall
+from ..types import ReferenceTo, SysCall
 from ..utils.conn_factory import Conn, conn_factory
 from ..utils.logger import log_json
 from .types import (
     CachedTool,
-    ReferenceTo,
+    ExecToolMetaData,
     SlaveScope_,
     SlaveScopesList,
-    ExecToolMetaData,
 )
 
-SYSCALL_REGISTRY: dict[str, Callable] = {}
+SYSCALL_REGISTRY: dict[str, Callable[..., Any]] = {}
 HEADERS_REGISTRY: dict[str, str] = {}
 
 TOOL_USAGE_INSTRUCTION = """
-You should output tool calls. Otherwise your response will be treated as plaintext result. 
-Whenever you see the argument id, it means its ether an address, e.g. number, or a name.
-When calling tools you must follow this instruction format:
-[
-    {
-        "tool": "tool.name",
-        "args": {
-            "param_name": "value",
-            "anouther_param_name": 123
-        }
-
-    },
-    {
-        ...
-    },
-    ...
-]
+To apply changes to the system and act like an agent you have to use tools.
+To use tools you output lua blocks in this format:
+```lua
+-- Your actions that will be executed
+```
+The LAST block you write will be executed, and only the last.
 """
 
 for i in get_args(SlaveScope_):  # TODO : Maybe make this a bit nicer, IDK, maybe
@@ -68,7 +55,7 @@ def remove_master_addr_param(signature_str: str) -> str:
     return tmp
 
 
-def _construct_header(func: Callable, name: str | None = None) -> str:
+def _construct_header(func: Callable[..., Any], name: str | None = None) -> str:
     signature = inspect.signature(func)
     signature_str = name or func.__name__
     signature_str = signature_str + str(signature)
@@ -83,15 +70,18 @@ P = ParamSpec("P")
 R = TypeVar("R")
 
 
-def register_tool(name: str | None = None, scope: SlaveScopesList = ["general"]):
+def register_tool(name: str | None = None, scope: SlaveScopesList | None = None):
+    if scope is None:
+        scope = ["general"]
+
     def decorator(func: Callable[P, R]) -> Callable[P, R]:
         SYSCALL_REGISTRY[name or func.__name__] = func
         header = _construct_header(func, name)
         for i in scope:
-            HEADERS_REGISTRY[i] = "\n\n".join(
-                [HEADERS_REGISTRY[i], header]
-            )  # BUG : No tool names match because of header resolving hardcoded
+            HEADERS_REGISTRY[i] = "\n\n".join([HEADERS_REGISTRY[i], header])
+            # BUG : No tool names match because of header resolving hardcoded
             # VS Executor resolving the DB name
+            # NOTE: Not applicable for the lua system
         HEADERS_REGISTRY["all"] = "\n\n".join([HEADERS_REGISTRY["all"], header])
 
         # Special internal thingis here.
@@ -106,11 +96,13 @@ def execute_syscall(call: SysCall, _meta: ExecToolMetaData) -> str:
     return SYSCALL_REGISTRY[call.called_id](**call.args, _meta=_meta)
 
 
+@deprecated("this is deprecated in favour of lua execution system")
 def execute_tool(call: SysCall, _meta: ExecToolMetaData) -> str:
     """Execute function from DB"""
     return ToolsManager()[call.called_id](call.args, _meta)
 
 
+@deprecated("This is deprecated infavour of lua system")
 class ToolsManager:
     """
     Singleton class of ToolManager,
@@ -384,8 +376,8 @@ def _execute_tool(
         return f"Executed tool, and got output: {stdout}{f'; and error output: {stderr}' if stderr else ''}."
     except Exception as e:
         with suppress(Exception):
-            process.kill()  # pyright: ignore
-            loop.close()  # pyright: ignore
+            process.kill()  # pyright: ignore[reportPossiblyUnboundVariable]
+            loop.close()  # pyright: ignore[reportPossiblyUnboundVariable]
         log_json(
             {
                 "status": "fatal",
@@ -394,7 +386,7 @@ def _execute_tool(
                 "traceback": str(traceback.format_exception(e)),
             }
         )
-        raise e
+        raise
 
 
 # register all the tools

@@ -52,9 +52,9 @@ def __call_llm(
     checkpoint: Callable[[], None],
     apis: Sequence[Api],
     metadata_c: ExecToolMetaData,
+    state: State,
     str_instr: str,
     instr: Instr,
-    state: State,
 ) -> tuple[str, State | None]:
     while True:
         try:

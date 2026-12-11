@@ -7,16 +7,16 @@ from collections.abc import Callable, Sequence
 from functools import partial
 
 from ...optimiser.traces import core as trace_hooks
-from ...utils.llm_to_lua import llm_to_luastring
+from ...utils.llm_to_luastring import llm_to_luastring
 from ...utils.logger import log_json
 from ..api_calls_handler import api_calls_block
 from ..exceptions import ContextLimitExceededError
 from ..types import Api, ContextShortState, ErrorState, ExecToolMetaData, Instr, State
 
-type LlmCallFunction = Callable[[str, Instr, State], tuple[str, State | None]]
 type LlmCallFunctionPre = Callable[
-    [ExecToolMetaData, str, Instr, State], tuple[str, State | None]
+    [ExecToolMetaData, State, str, Instr], tuple[str, State | None]
 ]
+type LlmCallFunction = Callable[[State, str, Instr], tuple[str, State | None]]
 
 
 def llm_call_factory_pre(
@@ -26,7 +26,9 @@ def llm_call_factory_pre(
     return partial(__call_llm, checkpoint, apis)
 
 
-def llm_call_factory(pre_llm_func: LlmCallFunctionPre, metadata_c) -> LlmCallFunction:
+def llm_call_factory(
+    pre_llm_func: LlmCallFunctionPre, metadata_c: ExecToolMetaData
+) -> LlmCallFunction:
     """
     Factory closure thingy that partials in the call llm into something
     that doesnt require half the state of the fucking core.
@@ -39,13 +41,17 @@ def llm_call_factory(pre_llm_func: LlmCallFunctionPre, metadata_c) -> LlmCallFun
 def llm_call_lua_factory(llm_call: LlmCallFunction) -> LlmCallFunction:
     """Factory closure thingy that returns a function that gets the LLMs last LUA block out"""
 
-    def composed_func(prompt: str) -> tuple[str, State | None]:
-        result = llm_call(prompt)
+    def composed_func(
+        state: State, prompt: str, instr: Instr
+    ) -> tuple[str, State | None]:
+        result = llm_call(state, prompt, instr)
 
         if not result:
-            return result
+            return ("", result)
 
-        return llm_to_luastring(result[0])
+        return (llm_to_luastring(result[0]), None)
+
+    return composed_func
 
 
 def __call_llm(

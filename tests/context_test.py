@@ -6,9 +6,9 @@ Comprehensive tests for context resolution and item loaders.
 import pytest
 from python.context.main import (
     resolve_context,
-    resolve_window,
-    resolve_loads,
-    resolve_req_results,
+    get_window,
+    get_loads,
+    get_req_results,
 )
 from python.context.item_loaders_registry import load_item
 from python.context.types import SlaveObj
@@ -85,7 +85,7 @@ def scenario(db):
     slave_obj = SlaveObj(
         addr=s_addr,
         instruction="do something",
-        master_addr=m_addr,
+        master=m_addr,
         result_name="my_result",
         scope="general",
     )
@@ -134,24 +134,24 @@ class TestItemLoaders:
 
 class TestResolveLoads:
     def test_loaded_items(self, db, scenario):
-        loads = resolve_loads(scenario["m_addr"], db)
+        loads = get_loads(scenario["m_addr"], db)
         assert "TestKnowledge" in loads
         assert "TestExec" in loads
 
     def test_no_loads(self, db):
         m = insert_master(db)
-        loads = resolve_loads(m, db)
+        loads = get_loads(m, db)
         assert "No items are loaded." in loads
 
 
 class TestResolveWindow:
     def test_knowledge_anchor(self, db, scenario):
-        window = resolve_window(scenario["m_addr"], db)
+        window = get_window(scenario["m_addr"], db)
         assert "TestKnowledge" in window
 
     def test_no_window_placeholder(self, db):
         m = insert_master(db)
-        result = resolve_window(m, db)
+        result = get_window(m, db)
         assert result == "WINDOW IS EMPTY"
 
 
@@ -166,11 +166,11 @@ class TestResolveReqResults:
             "INSERT INTO slave_req (slave_addr, req_addr) VALUES (%s, %s)",
             (scenario["s_addr"], req_result),
         )
-        results = resolve_req_results(scenario["slave_obj"], db)
+        results = get_req_results(scenario["slave_obj"], db)
         assert "req content" in results
 
     def test_no_requirements(self, db, scenario):
-        results = resolve_req_results(scenario["slave_obj"], db)
+        results = get_req_results(scenario["slave_obj"], db)
         assert "NO REQUIRED RESULTS PRESENT" in results
 
 
@@ -185,7 +185,7 @@ class TestResolveContext:
         s = insert_slave(db, m, "s", "ins", "r")
         db.execute("DELETE FROM master_context WHERE addr = %s", (m,))
         slave_obj = SlaveObj(
-            addr=s, instruction="ins", master_addr=m, result_name="r", scope="general"
+            addr=s, instruction="ins", master=m, result_name="r", scope="general"
         )
         ctx = resolve_context(slave_obj, db)
         assert "WINDOW DOES NOT EXIST YET." in ctx

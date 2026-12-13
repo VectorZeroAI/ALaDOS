@@ -14,7 +14,7 @@ from datetime import datetime
 
 from ..context.item_loaders_registry import load_item
 from ..executor.exceptions import ContextLimitExceededError, ParadoxDetected
-from ..executor.execute_tool import HEADERS_REGISTRY, execute_tool
+from ..executor.execute_tool import HEADERS_REGISTRY
 from ..interrupts.main import interruptable
 from ..optimiser.traces import core as trace_hooks
 from ..queue import global_interrupt_queue
@@ -23,7 +23,7 @@ from ..utils.config_dir_resolver import config_dir_resolver
 from ..utils.config_handlers import load_apis_from_text
 from ..utils.conn_factory import Conn, conn_factory
 from ..utils.connect_nats import connect_nats
-from ..utils.llm_to_json import llm_to_json
+from ..utils.llm_to_luastring import llm_to_luastring
 from ..utils.logger import log_json
 from ..utils.uqueue import Uqueue
 from . import embedder
@@ -31,9 +31,9 @@ from .api_calls_handler import api_calls_block
 from .cronjobs import main as cronjob_handler
 from .helpers import (
     construct_final_write,
-    fix_llm_response,
     prepare_context_shortening_prompt,
 )
+from .lua_subsystem.main import execute_lua_block, load_scope
 from .queue import (
     embedder_queue,
     executor_queue,
@@ -119,7 +119,7 @@ def core(
                         "state": str(state.tag),
                     }
                 )
-                trace_hooks.execution_aborted(str(e), metadata_c)
+                trace_hooks.execution_aborted(str(e), metadata_c.slave_addr)
                 return ("", ContextShortState(instr.slave_addr, e, instr, False))
 
             except Exception as e:  # noqa: BLE001
@@ -133,7 +133,7 @@ def core(
                         "traceback": str(traceback.format_exception(e)),
                     }
                 )
-                trace_hooks.execution_aborted(str(e), metadata_c)
+                trace_hooks.execution_aborted(str(e), metadata_c.slave_addr)
                 return ("", ErrorState(instr.slave_addr))
 
     conn: Conn = conn_factory()
@@ -198,9 +198,11 @@ def core(
                     ]
                 )
 
+                scope = load_scope(instr.scope)
+
                 checkpoint()
                 set_next_state(
-                    ApiCallsState(str_instr, instr, datetime.now(), finish=curr.finish)
+                    ApiCallsState(str_instr, instr, datetime.now(), finish=curr.finish, scope=)
                 )
 
             case ApiCallsState():
@@ -232,7 +234,7 @@ def core(
 
                 checkpoint()
                 try:
-                    tool_calls = llm_to_json(llm_output)
+                    tool_calls = llm_to_luastring(llm_output)
                 except ValueError as e:
                     log_json(
                         {
@@ -243,8 +245,8 @@ def core(
                         }
                     )
                     checkpoint()
-                    tool_calls = fix_llm_response(curr.instr, llm_output)
-                    checkpoint()
+                    # TODO : Add retry logic
+                    raise
 
                 set_next_state(
                     ExecuteState(
@@ -271,111 +273,50 @@ def core(
                     occ_last_change=curr.occ_timestamp,
                 )
 
-                results = []
-
-                original_tool_calls_amount = len(curr.tool_calls)
+                result = None
 
                 checkpoint()
                 with conn.transaction():
                     trace_hooks.new_execution(metadata_c.slave_addr)
 
                     checkpoint()
-                    for i, call in enumerate(
-                        curr.tool_calls
-                    ):  # TODO : Factor all loops out into states of the state mashine!!!
+                    try:
+                        with conn.transaction():
+                            trace_hooks.tool_executing(
+                                metadata_c.slave_addr, curr.action
+                            )
+                            checkpoint()
+                            result = execute_lua_block(curr.action, curr.scope)
+
+                        ## TODO : Think about maybe restructuring this into a more batch styled execution.
+                        ## Although error handling may become problematic. Think about it.
+
+                    except ParadoxDetected as e:
+                        paradox_e: ParadoxDetected = e
+                        set_next_state(
+                            ParadoxState(
+                                paradox_e, curr.instr, datetime.now(), curr.finish
+                            )
+                        )
                         checkpoint()
-                        try:
-                            with conn.transaction():
-                                trace_hooks.tool_executing(metadata_c.slave_addr, call)
-                                checkpoint()
-                                results.append(execute_tool(call, metadata_c))
+                        trace_hooks.execution_aborted(
+                            str(paradox_e), metadata_c.slave_addr
+                        )
+                        break
+                    except Exception as e:
+                        log_json(
+                            {
+                                "type": "core",
+                                "status": "fatal",
+                                "msg": f"{e}",
+                                "traceback": f"{traceback.format_exception(e)}",
+                            }
+                        )
+                        # NOTE: This cant really error I assume because lua agent handles it
+                        raise
 
-                            ## TODO : Think about maybe restructuring this into a more batch styled execution.
-                            ## Although error handling may become problematic. Think about it.
-
-                        except ParadoxDetected as e:
-                            paradox_e: ParadoxDetected = e
-                            set_next_state(
-                                ParadoxState(
-                                    paradox_e, curr.instr, datetime.now(), curr.finish
-                                )
-                            )
-                            checkpoint()
-                            trace_hooks.execution_aborted(
-                                str(paradox_e), metadata_c.slave_addr
-                            )
-                            break
-
-                        except Exception as e:  # noqa: BLE001
-                            trace_hooks.tool_errored(str(e), metadata_c.slave_addr)
-                            log_json(
-                                {
-                                    "type": "core",
-                                    "subtype": "tool",
-                                    "status": "error",
-                                    "message": str(e),
-                                    "state": str(state.tag),
-                                    "action": "attempting recovery",
-                                }
-                            )
-                            curr.error_count += 1
-
-                            checkpoint()
-                            if curr.error_count > original_tool_calls_amount:
-                                log_json(
-                                    {
-                                        "type": "core",
-                                        "subtype": "tool",
-                                        "status": "fatal",
-                                        "message": "Recursive tool call errors detected!",
-                                        "state": str(state.tag),
-                                    }
-                                )
-                                set_error_state(ErrorState(curr.instr.slave_addr))
-                                trace_hooks.execution_aborted(
-                                    "RECURSIVE TOOL CALL ERRORS DETECTED.", metadata_c
-                                )
-                                break
-
-                            checkpoint()
-                            prompt = f"""The following tool call failed for the following reason: {call}, {e}
-                            Your task is to figure out what went wrong there, and create a working tool call.
-                            Here is what it attempted to do "{curr.instr.instruction}".
-                            The following is the tool call format instructions and all the valid tools:
-                                      """ + "\n".join(
-                                HEADERS_REGISTRY["general"]
-                            )  # BUG : Extremely high bug potential when migrating from hardcoded scopes!!!
-
-                            n_llm_out, n_state = call_llm(prompt, curr.instr)
-                            checkpoint()
-                            if n_state:
-                                set_next_state(n_state)
-                                break
-                            try:
-                                n_tool_calls = llm_to_json(n_llm_out)
-                            except ValueError:
-                                log_json(
-                                    {
-                                        "type": "core",
-                                        "status": "error",
-                                        "message": str(e),
-                                        "state": str(state.tag),
-                                    }
-                                )
-                                n_tool_calls = fix_llm_response(curr.instr, n_llm_out)
-                            for j, ntc in enumerate(n_tool_calls, 1):
-                                checkpoint()
-                                curr.tool_calls.insert(i + j, ntc)
-
-                        ## NOTE : This inserts the new tool calls in,
-                        ## wich is way better then repeating all the mashienery of execution.
-
-                    else:
-                        ## NOTE : This only happens if the for-loop wasnt broken out,
-                        ## Wich means that all the routes that go to entirely different states actually
-                        ## work without this one finishing prepaturely.
-                        if curr.finish:
-                            set_next_state(FinishState(results, metadata_c, curr.instr))
+                    if curr.finish:
+                        set_next_state(FinishState(result, metadata_c, curr.instr))
 
             case FinishState():
                 """

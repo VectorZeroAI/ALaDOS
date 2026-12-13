@@ -9,22 +9,31 @@ Also optimiser could include analysing reocurring error patterns and
 prompting improvement of function descriptions and or headers.
 """
 
-from psycopg.types.json import Jsonb
+from psycopg.types.json import Jsonb  # pyright: ignore[reportUnusedImport]
 
-from ...types import Addr, ToolCall
+from python.executor.lua_subsystem.types import LuaBlock
+
+from ...types import Addr
 from .main import conn
 
 
-def tool_executing(slave_addr: Addr, tool_call: ToolCall) -> None:
+def tool_executing(slave_addr: Addr, action: LuaBlock) -> None:
     """
     Traces the tool call.
     """
-    conn.execute(
+
+    raise NotImplementedError(
         """
-    SELECT tool_executing_trace(%s, %s, %s);
-        """,
-        [slave_addr, tool_call.called_id, Jsonb(tool_call.args)],
+        Tool execution tracing redo. Add into the alados wrapper to call this here!!!
+        """
     )
+    # conn.execute(
+    #     """
+    # SELECT tool_executing_trace(%s, %s, %s);
+    #     """,
+    #     [slave_addr, tool_call.called_id, Jsonb(tool_call.args)],
+    # )
+    #
 
 
 def new_execution(slave_addr: Addr) -> None:

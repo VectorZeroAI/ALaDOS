@@ -11,10 +11,10 @@ But just maybe, and definetly later.
 
 import asyncio
 import threading
-from typing import Coroutine
+from collections.abc import Coroutine
 
-from python.events.event_consumers import load_event_consumers
-from python.utils.conn_factory import conn_factory
+from ..utils.conn_factory import conn_factory
+from .event_consumers import load_event_consumers
 from .event_gens_registry import EVENT_PRODUCERS
 
 

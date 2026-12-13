@@ -1,13 +1,11 @@
-#!/usr/bin/env python3
-
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import TypeAlias, TypedDict, List, Optional
 
-from ..executor.types import SlaveScope
-from ..types import ReferenceTo, ValidTables
+from ..types import Addr, ReferenceTo, ValidTables
 
-SlaveAddr: TypeAlias = int
-MasterAddr: TypeAlias = int
+type SlaveAddr = Addr
+type MasterAddr = Addr
+type ScopeAddr = Addr
 
 
 @dataclass(slots=True)
@@ -16,9 +14,9 @@ class SlaveObj:
 
     addr: SlaveAddr
     instruction: str
-    master_addr: MasterAddr
-    result_name: Optional[str]
-    scope: SlaveScope
+    master: MasterAddr
+    result_name: str | None
+    scope: ScopeAddr
 
 
 @dataclass(slots=True)
@@ -37,28 +35,37 @@ class WindowData:
 
 @dataclass(slots=True)
 class LoadsData:
-    items_addrs: List[ReferenceTo]
+    items_addrs: list[ReferenceTo]
 
 
 @dataclass(slots=True)
 class KnowledgeItem:
     addr: ReferenceTo
-    name: Optional[str]
+    name: str | None
     content: str
 
 
 @dataclass(slots=True)
-class ExecutablesItem:
+class Executable:
     addr: ReferenceTo
-    name: Optional[str]
+    name: str | None
     header: str
     body: str
+    args: Sequence[str]
+
+
+@dataclass(slots=True)
+class Scope:
+    """The scope load object to load from DB"""
+
+    tools: Sequence[Executable]
+    description: str
 
 
 @dataclass(slots=True)
 class LogsItem:
     addr: ReferenceTo
-    name: Optional[str]
+    name: str | None
     created_at: int
     action: str
     created_by: int
@@ -67,26 +74,26 @@ class LogsItem:
 @dataclass(slots=True)
 class MasterAsItem:
     addr: ReferenceTo
-    name: Optional[str]
+    name: str | None
     instruction: str
     result_addr: ReferenceTo
-    result_name: Optional[str]
+    result_name: str | None
     # NOTE : may later be expanded to include all of context and loads that a master goal has as well.
 
 
 @dataclass(slots=True)
 class SlaveAsItem:
     addr: ReferenceTo
-    name: Optional[str]
+    name: str | None
     master_addr: ReferenceTo
     instruction: str
     result_addr: ReferenceTo
-    result_name: Optional[str]
+    result_name: str | None
 
 
 @dataclass(slots=True)
 class ResultItem:
     addr: ReferenceTo
-    name: Optional[str]
+    name: str | None
     content_str: str
     ready: bool

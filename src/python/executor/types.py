@@ -1,14 +1,13 @@
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum, auto
 from typing import (
     Any,
     Literal,
-    TypeAlias,
     TypedDict,
     get_args,
 )
@@ -16,17 +15,13 @@ from typing import (
 from nats.aio.client import Client
 from pydantic import JsonValue
 
-from ..types import ReferenceTo, SysCall, SyscallsQueue
+from ..types import Addr, ReferenceTo, SysCall, SyscallsQueue
 from ..utils.conn_factory import Conn
 from ..utils.uqueue import Uqueue
 from .exceptions import ContextLimitExceededError, ParadoxDetected
+from .lua_subsystem.types import LuaBlock, LuaTable
 
 JsonSerializable = JsonValue
-
-SlaveScope = Literal["all", "general", "context", "task", "communication"]
-SlaveScope_ = Literal[*get_args(SlaveScope), "_webui"]
-
-SlaveScopesList = Sequence[SlaveScope]
 
 
 @dataclass(slots=True)
@@ -47,12 +42,12 @@ class Api:
 class Instr:
     """An atomic instruction json representation"""
 
-    result_addr: int
+    result_addr: Addr
     instruction: str
-    master_addr: int
+    master_addr: Addr
     context: str
-    slave_addr: int
-    scope: SlaveScope_
+    slave_addr: Addr
+    scope: Addr
 
 
 ToolCallsBlock = list[SysCall]
@@ -106,12 +101,14 @@ class ApiCallsState:
     instr: Instr
     occ_timestamp: datetime
     finish: bool
+    scope: LuaTable
     tag: Literal[Cs.API_CALLS] = Cs.API_CALLS
 
 
 @dataclass(slots=True)
 class ExecuteState:
-    tool_calls: ToolCallsBlock
+    action: LuaBlock
+    scope: LuaTable
     instr: Instr
     occ_timestamp: datetime
     finish: bool

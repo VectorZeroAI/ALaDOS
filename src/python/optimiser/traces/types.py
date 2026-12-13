@@ -1,7 +1,6 @@
-#!/usr/bin/env python3
 """Traces types file."""
 
-from typing import TypedDict, NotRequired
+from typing import NotRequired, TypedDict
 
 from pydantic import JsonValue
 

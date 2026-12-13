@@ -10,9 +10,9 @@ Tracks which tasks are already being executed, and executes all the other tasks.
 """
 
 import threading
+from traceback import format_exception
 
 from pydantic import TypeAdapter
-from traceback import format_exception
 
 from ..context.main import resolve_context
 from ..context.types import SlaveObj

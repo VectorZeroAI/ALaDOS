@@ -39,7 +39,7 @@ def llm_call_factory(
     return partial(pre_llm_func, metadata_c)
 
 
-def llm_call_returning_lua_factory(llm_call: LlmCallFunction) -> LlmCallFunction:
+def llm_call_returning_lua(llm_call: LlmCallFunction) -> LlmCallFunction:
     """Factory closure thingy that returns a function that gets the LLMs last LUA block out"""
 
     def composed_func(

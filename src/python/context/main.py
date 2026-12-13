@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Context file, the file that handles the entirety of context resolution,
 for some reason, in this completely illogically named place.
@@ -10,8 +9,8 @@ At some point.
 from ..context.item_loaders_registry import load_item
 from ..executor.execute_tool import HEADERS_REGISTRY
 from ..types import ReferenceTo
-from ..utils.logger import log_json
 from ..utils.conn_factory import Conn
+from ..utils.logger import log_json
 from .types import Anchor, LoadsData, SlaveObj, WindowData
 
 
@@ -22,13 +21,13 @@ def resolve_context(slave_obj: SlaveObj, conn: Conn) -> str:
     Prompt enginiering subject to improvement.
     """
 
-    window_context = resolve_window(slave_obj.master_addr, conn)
+    window_context = get_window(slave_obj.master, conn)
 
-    load_context = resolve_loads(slave_obj.master_addr, conn)
+    load_context = get_loads(slave_obj.master, conn)
 
-    results_context = resolve_req_results(slave_obj, conn)
+    results_context = get_req_results(slave_obj, conn)
 
-    TOOL_HEADERS = HEADERS_REGISTRY[slave_obj.scope]
+    TOOL_HEADERS = get_headers(slave_obj.scope, conn)
 
     return "\n\n\n".join(
         [
@@ -41,7 +40,11 @@ def resolve_context(slave_obj: SlaveObj, conn: Conn) -> str:
     )
 
 
-def resolve_req_results(slave_obj: SlaveObj, conn: Conn):
+def get_headers(scope: ScopeAddr, conn: Conn) -> str:
+    """Gets headers for all the tools in the scope, with their respective paths."""
+
+
+def get_req_results(slave_obj: SlaveObj, conn: Conn):
     """
     Resolves the required results of a slave to their
     content_strings concated all into a single string blob.
@@ -79,7 +82,7 @@ def resolve_req_results(slave_obj: SlaveObj, conn: Conn):
     return req_results_str
 
 
-def resolve_loads(master_addr: ReferenceTo, conn: Conn) -> str:
+def get_loads(master_addr: ReferenceTo, conn: Conn) -> str:
     """
     Resolved loads data for a master based on master addr. Returned a string.
     """
@@ -111,7 +114,7 @@ def resolve_loads(master_addr: ReferenceTo, conn: Conn) -> str:
     return "".join(result_str)
 
 
-def resolve_window(master_addr: ReferenceTo, conn: Conn) -> str:
+def get_window(master_addr: ReferenceTo, conn: Conn) -> str:
     """
     This function gets the master addr and conn and resolves stuff to window data.
     If window data is None, it short returns to "WINDOW DOES NOT EXIST YET."

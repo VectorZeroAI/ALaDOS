@@ -13,7 +13,7 @@ from tempfile import (
     NamedTemporaryFile,
 )
 from threading import RLock
-from typing import Any, get_args
+from typing import Any, ParamSpec, TypeVar, get_args
 from warnings import deprecated
 
 from ..optimiser.traces import execute_tool as trace_hooks
@@ -68,20 +68,21 @@ def _construct_header(func: Callable[..., Any], name: str | None = None) -> str:
     return signature_str
 
 
-# P = ParamSpec("P")
-# R = TypeVar("R")
+P = ParamSpec("P")
+R = TypeVar("R")
 
 
 def register_tool(name: str | None = None, scope: SlaveScopesList | None = None):
     if scope is None:
         scope = ["general"]
 
-    def decorator[P, R](func: Callable[P, R]) -> Callable[P, R]:
+    def decorator(func: Callable[P, R]) -> Callable[P, R]:
         header = _construct_header(func, name)
 
         if "general" in scope:
             SYSCALL_REGISTRY[name or func.__name__] = func
             scope.remove("general")
+        SlaveScopesList
 
         for i in scope:
             HEADERS_REGISTRY[i] = "\n\n".join([HEADERS_REGISTRY[i], header])
@@ -95,15 +96,15 @@ def register_tool(name: str | None = None, scope: SlaveScopesList | None = None)
     return decorator
 
 
-def execute_syscall(call: SysCall, _meta: ExecToolMetaData) -> str:
+def execute_syscall(call: SysCall) -> str:
     """Executes a syscall from syscalls table"""
-    return SYSCALL_REGISTRY[call.called_id](**call.args, _meta=_meta)
+    return SYSCALL_REGISTRY[call.called_id](**call.args)  # pyright: ignore
 
 
 @deprecated("this is deprecated in favour of lua execution system")
-def execute_tool(call: SysCall, _meta: ExecToolMetaData) -> str:
+def execute_tool(call: SysCall) -> str:
     """Execute function from DB"""
-    return ToolsManager()[call.called_id](call.args, _meta)
+    return ToolsManager()[call.called_id](call.args)
 
 
 @deprecated("this is deprecated in favour of lua execution system")

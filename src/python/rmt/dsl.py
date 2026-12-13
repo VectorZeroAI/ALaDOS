@@ -1,11 +1,3 @@
-#!/usr/bin/env python3
-
-from typing import Any, Generator
-from collections import deque, defaultdict
-import uuid
-
-from python.utils.conn_factory import conn_factory, Conn
-
 """
 This is the DSL for the rmt.
 For DSL specification, see the documentation.
@@ -16,12 +8,16 @@ DSL EXAMPLE:
 START -> (task='task_text', id='lol1', scope='general') -> (task='task_text', scope='task', id='anything really') -> (task='task_text') -> (task='task_text') -> (task='task_text') -> (task='task_text', id='stuff') -> END
 START -> (task='task_text_3') -> (id='lol1')
 """
+from collections import defaultdict, deque
+from collections.abc import Generator
+from typing import Any
 
+from ..utils.conn_factory import Conn
 from .types import (
-    ReturnParsedRmtExpression,
     ParsedRmtExpression,
-    RmtNodeIncomplete,
+    ReturnParsedRmtExpression,
     RmtNode,
+    RmtNodeIncomplete,
     RmtNodeReturn,
 )
 

@@ -29,3 +29,4 @@ Inside recovery done via wrapper lua function with a bindings to python llm re p
 
 ## Work with DSL
 
+Lua allows pretty good [[]] DSL integrations, as well as the serialisation of data still is way better of in DSL then in JSON.

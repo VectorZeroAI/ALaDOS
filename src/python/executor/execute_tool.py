@@ -1,5 +1,4 @@
 import inspect
-import re
 from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from functools import partial
@@ -14,9 +13,9 @@ from ..types import ReferenceTo, SysCall
 from ..utils.conn_factory import Conn, conn_factory
 from .types import CachedTool, FunctionLike
 
-type Scope = dict[str, Callable[..., Any] | "Scope"]
+type Scope = dict[str, Callable[..., Any]]
 
-SYSCALL_REGISTRY: Scope = {}
+SYSCALL_REGISTRY: dict[str, Scope] = {}
 HEADERS_REGISTRY: dict[str, str] = {}
 
 TOOL_USAGE_INSTRUCTION = """
@@ -28,79 +27,64 @@ To use tools you output lua blocks in this format:
 The LAST block you write will be executed, and only the last.
 """
 
-HEADERS_REGISTRY = TOOL_USAGE_INSTRUCTION
-
-# Pattern matches:
-# - optional comma and whitespace before (if not first param)
-# - the parameter itself: _master_addr: <type>
-# - optional default value like = ...
-# - optional trailing comma if it was the last param
-pattern = r"(?:,\s*)?_meta\s*:\s*[^,=)]+(?:\s*=\s*[^,)]+)?(?:,\s*)?"
+# HEADERS_REGISTRY["all"] = TOOL_USAGE_INSTRUCTION
+# TODO : Figure out how to inject tool usage instruction.
+# Propably move it to just be imported from here in context and then make context get it
 
 
-def remove_master_addr_param(signature_str: str) -> str:
-    tmp = re.sub(pattern, "", signature_str).strip()
-    return tmp
+def _make_args_prefix(name, type) -> str:
+    return f"---@param {name} {type}"
 
 
-def _construct_header(func: FunctionLike, name: str | None = None) -> str:
+def _construct_header(func: FunctionLike, scope: str, name: str | None = None) -> str:
+    """
+    construct header for a python function into the scope
+    """
     signature = inspect.signature(func)
-    signature_str = name or func.__name__
-    signature_str = signature_str + str(signature)
-    signature_str = remove_master_addr_param(signature_str)
-    signature_str = "\n".join(
-        (signature_str, (func.__doc__ or "No description provided"))
+    args_string = "\n".join(
+        [_make_args_prefix(a, b) for a, b in signature.parameters.items()]
     )
-    return signature_str
+
+    return f"""
+    {"--[[\n" + func.__doc__ + "\n--]]" if func.__doc__ is not None else ""}
+    {args_string}
+    ---@return {signature.return_annotation}
+    function {scope}.{name or func.__name__}({
+        ", ".join(signature.parameters.keys())
+    }) end
+    """
 
 
 P = TypeVar("P", bound=Sequence)
 D = TypeVar("D", bound=dict)
 R = TypeVar("R")
 
-class ToolPlacementPath:
-    """ The class that gets t """
-    def __init__(self, path_string: str)
 
 def register_tool(name: str | None = None, scopes: list[str] | None = None):
+    """
+    Scopes is a list of string name for the scope
+    Scopes do not support the nested variance like the lua tables, by nature, do.
+
+    The semantics of "ALL" scopes are unsupported due to there not being a well defined set of scopes.
+    """
     if scopes is None:
         scopes = ["general"]
 
     def decorator(func: FunctionLike[P, D, R]) -> FunctionLike[P, D, R]:
-        header = _construct_header(func, name)
-
-        # if "general" in scopes:
-        #     if SYSCALL_REGISTRY.get("general") is None:
-        #         SYSCALL_REGISTRY["general"] = {}
-        #     if isinstance(SYSCALL_REGISTRY["general"], dict):
-        #         SYSCALL_REGISTRY["general"][name or func.__name__] = func
-        #         scopes.remove("general")
-        ### NOTE: Dont really need cause general will be the same scope now, since like,
-        ### I want it to be that way, so it shall be that way.
 
         for i in scopes:
+            header = _construct_header(func, i, name)
             HEADERS_REGISTRY[i] = "\n\n".join([HEADERS_REGISTRY[i], header])
-            if not isinstance(SYSCALL_REGISTRY[i], dict):
-                raise TypeError("That key is already held by a function")
+
             SYSCALL_REGISTRY[i][name or func.__name__] = func
             # BUG : No tool names match because of header resolving hardcoded
             # VS Executor resolving the DB name
             # NOTE: Not applicable for the lua system
+            # NOTE: 2 : is it really ? Like I dont fucking know anymore you know?
 
         return func
 
     return decorator
-
-
-def execute_syscall(call: SysCall) -> str:
-    """Executes a syscall from syscalls table"""
-    return SYSCALL_REGISTRY[call.called_id](**call.args)
-
-
-@deprecated("this is deprecated in favour of lua execution system")
-def execute_tool(call: SysCall) -> str:
-    """Execute function from DB"""
-    return ToolsManager()[call.called_id](call.args)
 
 
 @deprecated("this is deprecated in favour of lua execution system")

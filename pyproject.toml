@@ -37,3 +37,7 @@ torch = { index = "pytorch-cpu" }
 # [tool.basedpyright]
 # reportExplicitAny = "none"
 # reportAny = "none"
+
+[tool.ty.environment]
+python-version = "3.14"
+python = "/data/data/com.termux/files/usr/bin/python"

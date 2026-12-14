@@ -1,15 +1,15 @@
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum, auto
 from typing import (
     Any,
     Literal,
+    Protocol,
     TypedDict,
-    get_args,
 )
 
 from nats.aio.client import Client
@@ -22,6 +22,13 @@ from .exceptions import ContextLimitExceededError, ParadoxDetected
 from .lua_subsystem.types import LuaBlock, LuaTable
 
 JsonSerializable = JsonValue
+
+
+class FunctionLike[P: Sequence, D: dict, R](Protocol):
+    __name__: str
+    __doc__: str | None
+
+    def __call__(self, *args: P, **kwargs: D) -> R: ...
 
 
 @dataclass(slots=True)

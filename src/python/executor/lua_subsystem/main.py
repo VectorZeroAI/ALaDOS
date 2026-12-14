@@ -33,7 +33,7 @@ def setup() -> None:
     """
     Call the luas setups.
     """
-    lua_scopes_module.setup(SYSCALL_REGISTRY, HEADERS_REGISTRY["all"])  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]
+    lua_scopes_module.setup(SYSCALL_REGISTRY, HEADERS_REGISTRY["all"])  # ty: ignore[missing-attribute]
     ## FIXME: Actual enforce the different builtin scopes
     ## Progress: Partially done. Split syscalls registry apart to do its actualy correctly.
     ## Headers registry is still not correctly representative of how the scoping works now
@@ -44,7 +44,7 @@ def load_scope(scope_addr: Addr, conn: Conn) -> LuaTable:
     tools_fetch = fetch.tools(tool_addrs, conn)
     doc = fetch.scope_doc(scope_addr, conn)
 
-    scope = lua_scopes_module.new(doc)  # pyright: ignore[reportUnknownMemberType, reportAttributeAccessIssue]
+    scope = lua_scopes_module.new(doc)  # ty: ignore[missing-attribute]
     # HACK: Didnt type, figure out how to type
     for i in tools_fetch:
         scope.register_tool(i.name, i.body, i.header)

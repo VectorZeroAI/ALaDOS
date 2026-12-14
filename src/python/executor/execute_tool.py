@@ -1,31 +1,18 @@
-import asyncio
 import inspect
-import json
 import re
-import subprocess
-import time
-import traceback
 from collections import OrderedDict
-from collections.abc import Callable
-from contextlib import suppress
+from collections.abc import Callable, Sequence
 from functools import partial
 from tempfile import (
     NamedTemporaryFile,
 )
 from threading import RLock
-from typing import Any, ParamSpec, TypeVar, get_args
+from typing import Any, TypeVar
 from warnings import deprecated
 
-from ..optimiser.traces import execute_tool as trace_hooks
 from ..types import ReferenceTo, SysCall
 from ..utils.conn_factory import Conn, conn_factory
-from ..utils.logger import log_json
-from .types import (
-    CachedTool,
-    ExecToolMetaData,
-    SlaveScope_,
-    SlaveScopesList,
-)
+from .types import CachedTool, FunctionLike
 
 type Scope = dict[str, Callable[..., Any] | "Scope"]
 
@@ -41,8 +28,7 @@ To use tools you output lua blocks in this format:
 The LAST block you write will be executed, and only the last.
 """
 
-for i in get_args(SlaveScope_):  # TODO : Maybe make this a bit nicer, IDK, maybe
-    HEADERS_REGISTRY[i] = TOOL_USAGE_INSTRUCTION
+HEADERS_REGISTRY = TOOL_USAGE_INSTRUCTION
 
 # Pattern matches:
 # - optional comma and whitespace before (if not first param)
@@ -57,7 +43,7 @@ def remove_master_addr_param(signature_str: str) -> str:
     return tmp
 
 
-def _construct_header(func: Callable[..., Any], name: str | None = None) -> str:
+def _construct_header(func: FunctionLike, name: str | None = None) -> str:
     signature = inspect.signature(func)
     signature_str = name or func.__name__
     signature_str = signature_str + str(signature)
@@ -68,25 +54,35 @@ def _construct_header(func: Callable[..., Any], name: str | None = None) -> str:
     return signature_str
 
 
-P = ParamSpec("P")
+P = TypeVar("P", bound=Sequence)
+D = TypeVar("D", bound=dict)
 R = TypeVar("R")
 
+class ToolPlacementPath:
+    """ The class that gets t """
+    def __init__(self, path_string: str)
 
-def register_tool(name: str | None = None, scope: SlaveScopesList | None = None):
-    if scope is None:
-        scope = ["general"]
+def register_tool(name: str | None = None, scopes: list[str] | None = None):
+    if scopes is None:
+        scopes = ["general"]
 
-    def decorator(func: Callable[P, R]) -> Callable[P, R]:
+    def decorator(func: FunctionLike[P, D, R]) -> FunctionLike[P, D, R]:
         header = _construct_header(func, name)
 
-        if "general" in scope:
-            SYSCALL_REGISTRY[name or func.__name__] = func
-            scope.remove("general")
-        SlaveScopesList
+        # if "general" in scopes:
+        #     if SYSCALL_REGISTRY.get("general") is None:
+        #         SYSCALL_REGISTRY["general"] = {}
+        #     if isinstance(SYSCALL_REGISTRY["general"], dict):
+        #         SYSCALL_REGISTRY["general"][name or func.__name__] = func
+        #         scopes.remove("general")
+        ### NOTE: Dont really need cause general will be the same scope now, since like,
+        ### I want it to be that way, so it shall be that way.
 
-        for i in scope:
+        for i in scopes:
             HEADERS_REGISTRY[i] = "\n\n".join([HEADERS_REGISTRY[i], header])
-            SYSCALL_REGISTRY[i] = func
+            if not isinstance(SYSCALL_REGISTRY[i], dict):
+                raise TypeError("That key is already held by a function")
+            SYSCALL_REGISTRY[i][name or func.__name__] = func
             # BUG : No tool names match because of header resolving hardcoded
             # VS Executor resolving the DB name
             # NOTE: Not applicable for the lua system
@@ -98,7 +94,7 @@ def register_tool(name: str | None = None, scope: SlaveScopesList | None = None)
 
 def execute_syscall(call: SysCall) -> str:
     """Executes a syscall from syscalls table"""
-    return SYSCALL_REGISTRY[call.called_id](**call.args)  # pyright: ignore
+    return SYSCALL_REGISTRY[call.called_id](**call.args)
 
 
 @deprecated("this is deprecated in favour of lua execution system")

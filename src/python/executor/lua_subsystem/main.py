@@ -67,7 +67,7 @@ class ScopesStore:
 
 def execute_lua_block(block: LuaBlock, scope: LuaTable) -> str:
     """Execute lua block and get its return, make it string and return."""
-    result = lua_execution_module.execute_lua_block(block, scope)  # pyright: ignore[reportUnknownMemberType, reportAttributeAccessIssue]
+    result = lua_execution_module.execute_lua_block(block, scope)  # ty: ignore[missing-attribute]
 
     print(
         f"Lua debug preparation, return of the lua_execution module is, {result} of type {type(result)}"

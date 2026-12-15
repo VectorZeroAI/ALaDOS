@@ -17,7 +17,8 @@ import json
 from collections.abc import Sequence
 from dataclasses import asdict
 from functools import partial
-from typing import Any, Literal, get_args
+from typing import Any, Literal, Never, get_args
+from uuid import uuid4
 
 import httpx
 import psycopg
@@ -51,12 +52,12 @@ from .cronjobs.parser import insert_cronjob
 from .cronjobs.types import Cronjob, CronjobActions
 from .embedder import embedder
 from .exceptions import ParadoxDetected
-from .execute_tool import ToolsManager, register_tool
+from .execute_tool import register_tool
 from .types import ExecToolMetaData, SlaveScope
 
 ActionConfirmation = str
 
-ALL = get_args(SlaveScope)
+ALL = str(uuid4())
 
 searcher_obj = SearxngSearcher()
 
@@ -64,7 +65,7 @@ searcher_obj = SearxngSearcher()
 @register_tool("k_create", ["general", "context"])
 def k_create(
     content: str, description: str, _meta: ExecToolMetaData, name: str | None = None
-) -> str:
+) -> Addr:
     """
     Creates a knowledge item.
     The description is a short definition of the items contents for semantic similarity search.
@@ -93,7 +94,7 @@ def k_create(
 
     _meta.embedder_queue.put(addr)
 
-    return str(addr)
+    return addr
 
 
 @register_tool("k_edit", ["general", "context"])
@@ -102,7 +103,7 @@ def k_edit(
     id: Addr | str,
     description_change: SearchAndReplaceBlock | None = None,
     content_change: SearchAndReplaceBlock | None = None,
-) -> str:
+) -> None:
     """
     Edits a knowledge entry.
     Either addr or name must be provided
@@ -161,8 +162,6 @@ def k_edit(
 
     update_timestamp(addr, conn)
 
-    return ""
-
 
 @register_tool("k_read", ["general", "context"])
 def k_read(_meta: ExecToolMetaData, id: Addr | str) -> str:
@@ -180,26 +179,6 @@ def k_read(_meta: ExecToolMetaData, id: Addr | str) -> str:
     return result
 
 
-@register_tool(
-    "tool_execute", ["general"]
-)  # TODO : Rename into something like "Execute" cause it executes executables, and last part can be left out.
-def execute_tool_builtin_func(
-    _meta: ExecToolMetaData,
-    id: Addr | str,
-    timeout: int = 10,
-    kwargs: dict[str, Any] | None = None,
-) -> str:
-    """
-    Executes a tool by id.
-    """
-
-    if kwargs is None:
-        kwargs = {}
-    kwargs["timeout"] = timeout
-
-    return ToolsManager()[id](kwargs, _meta)
-
-
 @register_tool("tool_create", ["context"])
 def create_tool(
     description: str,
@@ -207,7 +186,7 @@ def create_tool(
     body: str,
     _meta: ExecToolMetaData,
     name: str | None = None,
-) -> str:
+) -> Addr:
     """
     Creates a python tool, to be executed with tool.execute .
     Description is a short description used for searching and identifing the tool.
@@ -247,7 +226,7 @@ def create_tool(
 
     _meta.embedder_queue.put(addr)
 
-    return str(addr)
+    return addr
 
 
 @register_tool("tool_edit", ["general", "context"])
@@ -257,7 +236,7 @@ def edit_tool(
     header_change: SearchAndReplaceBlock | None = None,
     body_change: SearchAndReplaceBlock | None = None,
     new_description: str | None = None,
-) -> str:
+) -> None:
     """
     Edit a tool.
     You must provide either header_change or body_change or new_description.
@@ -344,15 +323,25 @@ def edit_tool(
 
     update_timestamp(addr, conn)
 
-    return ""
-
 
 @register_tool("context_add", ["general", "context"])
-def context_add(id: Addr | str, _meta: ExecToolMetaData) -> str:
-    """Adds an item to the context by addr or by Name. Addr or Name must be provided. Items of any type may be added via this function."""
+def context_add(id: Addr | Name, _meta: ExecToolMetaData) -> str:
+    """
+    Adds an item to the context by id.
+    id: Addr | Name
+    Items of any type may be added via this function.
+    """
     conn = _meta.conn
 
-    addr = conn.resolve_to_addr(id)
+    try:
+        addr = conn.resolve_to_addr(id)
+    except RuntimeError:
+        addr = conn.execute_fetchval(
+            """
+        SELECT addr FROM names WHERE name = %s
+            """,
+            [id],
+        )
 
     conn.execute(
         """
@@ -362,7 +351,6 @@ def context_add(id: Addr | str, _meta: ExecToolMetaData) -> str:
     )
 
     return ""
-    # TODO: Try to find a name and insert the name if found.
 
 
 @register_tool("goal_add_slave", ["general", "task"])
@@ -370,10 +358,10 @@ def add_slave(
     instruction: str,
     _meta: ExecToolMetaData,
     slave_type: SlaveScope = "general",
-    required_results_ids: list[str | Addr] = [],
+    required_results_ids: list[str | Addr] | None = None,
     slave_name: str | None = None,
     result_name: str | None = None,
-) -> str:
+) -> Addr:
     """
     Adds a step to the task.
     Returns the new slaves address.
@@ -387,9 +375,9 @@ def add_slave(
     required_results_names can include "self", wich would mean the currently executed slave, e.g. your current result will be forwarded to it.
     Currently allowed slave_types are:
     """
+    if required_results_ids is None:
+        required_results_ids = []
     conn = _meta.conn
-
-    required_results_addrs = []
 
     required_results_addrs = conn.resolve_to_addrs(
         conn.resolve_self(_meta.slave_addr, required_results_ids)
@@ -419,16 +407,17 @@ def add_slave(
             slave_type,
         ),
     )
-    return str(addr)
+    return addr
 
 
 add_slave.__doc__ = "".join(
     [str(add_slave.__doc__), "[ ", str(get_args(SlaveScope)), " ]", "."]
+    # FIXME : Requerry DB on access or smt dunno
 )
 
 
 @register_tool("goal_add_planner_slave", ["task"])
-def add_replanner_slave(_meta: ExecToolMetaData) -> str:
+def add_replanner_slave(_meta: ExecToolMetaData) -> None:
     """Adds a planner step, that adds further steps, ensuring the whole plan of the task is created incrementally. TO ADD PLANNER, USE THIS FUNCTION."""
     conn = _meta.conn
     special_context = []
@@ -497,11 +486,9 @@ def add_replanner_slave(_meta: ExecToolMetaData) -> str:
         (_meta.master_addr, prompt, [r[0] for r in fetch]),
     )
 
-    return ""
 
-
-@register_tool("result_add_master_result", ALL)
-def master_result_add(text: str, _meta: ExecToolMetaData) -> str:
+@register_tool("result_add_master_result", [ALL])
+def master_result_add(text: str, _meta: ExecToolMetaData) -> None:
     """
     This funtion writes a result for the whole master, e.g. the task that consists of many slaves.
     Newly written result is appended to the master result, it does not overwrite the result.
@@ -518,11 +505,9 @@ def master_result_add(text: str, _meta: ExecToolMetaData) -> str:
         (text, _meta.master_addr),
     )
 
-    return ""
-
 
 @register_tool("context_window_semantic_land", ["context"])
-def context_window_lands(querry: str, _meta: ExecToolMetaData) -> str:
+def context_window_lands(querry: str, _meta: ExecToolMetaData) -> Addr:
     """
     Lands a viewing window, or a context window, these are the same thing, based on a semantic querry.
     A viewing window is a dynamic automatic context window capable of providing you with relevant and highly controllable context
@@ -544,11 +529,11 @@ def context_window_lands(querry: str, _meta: ExecToolMetaData) -> str:
         (_meta.master_addr, emb),
     )
 
-    return str(anchor)
+    return anchor
 
 
 @register_tool("context_window_land_by_addr", ["context"])
-def context_window_land_by_addr(id: Addr | str, _meta: ExecToolMetaData) -> str:
+def context_window_land_by_addr(id: Addr | str, _meta: ExecToolMetaData) -> None:
     """
     Lands a viewing window onto an item by id.
     """
@@ -597,13 +582,11 @@ def context_window_land_by_addr(id: Addr | str, _meta: ExecToolMetaData) -> str:
             f"Invalid addr type gotten. Gotten {addr_type}, expected executables or knowledge."
         )
 
-    return ""
-
 
 @register_tool("context_window_change_size", ["context"])
 def context_window_size_change(
     _meta: ExecToolMetaData, left: int = 0, right: int = 0
-) -> str:
+) -> dict[Literal["left", "right"], int]:
     """
     The function for changing viewing windows size.
     Negative number shrinks the size, positive number increases the size, possible in one or 2 directions.
@@ -635,13 +618,11 @@ def context_window_size_change(
             "Database querry did not return expected values. Expected (int, int) got None."
         )
 
-    return json.dumps(
-        {"left": json.dumps(str(new[0])), "right": json.dumps(str(new[1]))}
-    )
+    return {"left": new[0], "right": new[1]}
 
 
 @register_tool("context_window_move_anchor", ["context"])
-def move_window_anchor(amount: int, _meta: ExecToolMetaData) -> str:
+def move_window_anchor(amount: int, _meta: ExecToolMetaData) -> Addr:
     """
     Function to move the anchor of the viewing window.
     Moves to the left if amount if negative, to the right if amount is positive.
@@ -657,10 +638,10 @@ def move_window_anchor(amount: int, _meta: ExecToolMetaData) -> str:
         (amount, _meta.master_addr),
     )
 
-    return str(addr)
+    return addr
 
 
-@register_tool("result_write", ALL)
+@register_tool("result_write", [ALL])
 def result_write(text: str, _meta: ExecToolMetaData) -> str:
     """
     Writes plaintext passed in as the result to your current instruction, NOT to the master instruction, NOT to the user.
@@ -669,10 +650,10 @@ def result_write(text: str, _meta: ExecToolMetaData) -> str:
     return text
 
 
-@register_tool("k_report_paradoxal_information", ALL)
+@register_tool("k_report_paradoxal_information", [ALL])
 def report_paradoxal_information(
     items: Sequence[str | Addr], paradox: str, _meta: ExecToolMetaData
-) -> str:
+) -> Never:
     """
     Reports paradoxal items. Items are paradoxal if the information contained withhin them is mutually exclusive.
     paradox: the paradox in the information
@@ -708,7 +689,7 @@ def add_cronjob(
     time_between_runs: int,
     params: dict[str, Any],
     _meta: ExecToolMetaData,
-) -> str:
+) -> Addr:
     """
     Spawns a cronjob. The cronjobs can run ether once, if cronjob type is "once", after time_between_runs seconds, or in a loop every time_between_runs seconds indefinetly.
     action is the action that the cronjob should take, out of all the available options.
@@ -728,11 +709,11 @@ def add_cronjob(
         Cronjob(action, params, cronjob_type, time_between_runs), _meta.conn
     )
 
-    return str(addr)
+    return addr
 
 
 @register_tool("context_unload_item", ["context"])
-def unload_item(_meta: ExecToolMetaData, id: Addr | str) -> str:
+def unload_item(_meta: ExecToolMetaData, id: Addr | str) -> None:
     """
     Unloads the item from the context window, by id.
 
@@ -748,8 +729,6 @@ def unload_item(_meta: ExecToolMetaData, id: Addr | str) -> str:
                  """,
         (_meta.master_addr, addr),
     )
-
-    return ""
 
 
 @register_tool("web_search_fulltext", ["general", "communication"])
@@ -806,7 +785,7 @@ def web_request(
     _meta: ExecToolMetaData,
     timeout: int = 10,
     return_type: Literal["extracted", "raw"] = "extracted",
-    headers: dict[str, str] = {},
+    headers: dict[str, str] | None = None,
 ) -> str:
     """
     The GET http request onto the url.
@@ -814,6 +793,8 @@ def web_request(
     Extracted means only meaningfull content, and raw means raw response content as string.
     """
 
+    if headers is None:
+        headers = {}
     result = httpsystem.get(url, httpx.Headers(headers), timeout)
 
     if return_type == "extracted":
@@ -828,7 +809,7 @@ def web_post(
     _meta: ExecToolMetaData,
     timeout: int = 10,
     return_type: Literal["extracted", "raw", "status_code"] = "extracted",
-    headers: dict[str, str] = {},
+    headers: dict[str, str] | None = None,
     payload: str = "",
 ) -> str:
     """
@@ -837,6 +818,8 @@ def web_post(
     Extracted means only meaningfull content, raw means raw response content as string, status_means means no content, only status code.
     """
 
+    if headers is None:
+        headers = {}
     result = httpsystem.post(url, httpx.Headers(headers), payload, timeout)
 
     match return_type:
@@ -856,7 +839,7 @@ def create_master(
     _meta: ExecToolMetaData,
     required_ids: Sequence[str | Addr] = [],
     result_name: str | None = None,
-) -> str:
+) -> Addr:
     """
     Creates a master goal,
     with the given instruction,
@@ -883,7 +866,7 @@ def create_master(
         (instruction, required_addrs, result_name),
     )
 
-    return str(addr)
+    return addr
 
 
 @register_tool("rmt_create_from_range", ["task"])
@@ -893,7 +876,7 @@ def rmt_create_from_range(
     end_id: Addr | str,
     description: str,
     name: str | None = None,
-) -> str:
+) -> Addr:
     """
     Creates a reusable master template from a range of items. Traverses the live execution history to find the slaves between the start and end, inclusively,
     and then just makes that into an rmt.
@@ -913,15 +896,15 @@ def rmt_create_from_range(
         (addr, description),
     )
 
-    return str(addr)
+    return addr
 
 
 @register_tool("rmt_serialize", ["task"])
-def rmt_serialise(_meta: ExecToolMetaData, id: Addr | str) -> str:
+def rmt_serialise(
+    _meta: ExecToolMetaData, id: Addr | str
+) -> dict[Literal["dsl", "description"], str]:
     """
     Serialises an rmt into a readable format.
-    Returns JSON:
-        {"dsl": "dsl_string", "description": "description_str"}
     """
     conn = _meta.conn
     addr = conn.resolve_to_addr(id)
@@ -932,15 +915,13 @@ def rmt_serialise(_meta: ExecToolMetaData, id: Addr | str) -> str:
                                         """,
         (addr,),
     )
-    return json.dumps(
-        {"dsl": json.dumps(serial), "description": json.dumps(description)}
-    )
+    return {"dsl": serial, "description": description}
 
 
 @register_tool("rmt_create_from_dsl", ["task"])
 def rmt_create_from_serial(
     _meta: ExecToolMetaData, dsl: str, description: str, name: str | None = None
-) -> str:
+) -> Addr:
     """
     Creates an rmt from dsl.
     The dsl format is the following:
@@ -985,7 +966,7 @@ def rmt_create_from_serial(
         (addr, description),
     )
 
-    return str(addr)
+    return addr
 
 
 @register_tool("rmt_create_from_master", ["task"])
@@ -994,7 +975,7 @@ def tool_rmt_create_from_master(
     master_id: Addr | Name,
     description: str,
     name: str | None = None,
-) -> str:
+) -> Addr:
     """
     Create rmt from master.
     Does not include any variables, wich means its very likely it will need further edits before being usable.
@@ -1012,13 +993,13 @@ def tool_rmt_create_from_master(
         (addr, description),
     )
 
-    return str(addr)
+    return addr
 
 
 @register_tool("rmt_edit_description", ["task"])
 def rmt_edit_description(
     _meta: ExecToolMetaData, rmt_id: Addr | Name, new_description: str
-) -> str:
+) -> None:
     """
     Set the rmt description to something new.
 
@@ -1041,8 +1022,6 @@ def rmt_edit_description(
 
     update_timestamp(addr, conn)
 
-    return ""
-
 
 @register_tool("rmt_slave_edit_delete_node", ["task"])
 def rmt_delete_node(
@@ -1050,7 +1029,7 @@ def rmt_delete_node(
     rmt_slave_id: Addr | Name,
     template_id: Addr | Name,
     concatenate: bool = True,
-) -> str:
+) -> None:
     """
     Deletes a node from rmt.
     concatenate is a boolean flag that tells if it should concatenate the resulting DAG or not.
@@ -1081,8 +1060,6 @@ def rmt_delete_node(
 
     update_timestamp(template_addr, conn)
 
-    return ""
-
 
 @register_tool("rmt_slave_edit_insert_node", ["task"])
 def rmt_insert_node(
@@ -1093,11 +1070,9 @@ def rmt_insert_node(
     scope: SlaveScope = "general",
     depends_on: Sequence[ReferenceTo | str] = [],
     required_by: Sequence[ReferenceTo | str] = [],
-) -> str:
+) -> dict[Literal["rmt_addr", "node_addr"], Addr]:
     """
     Inserts the given node into the given rmt with the given relationships to the reest of the rmt (depends_on, required_by).
-    Returns JSON:
-        {"rmt_addr": addr, "node_addr": addr}
     """
 
     conn = _meta.conn
@@ -1112,7 +1087,7 @@ def rmt_insert_node(
 
     update_timestamp(rmt_addr, conn)
 
-    return json.dumps({"rmt_addr": json.dumps(rmt_addr), "node_addr": json.dumps(addr)})
+    return {"rmt_addr": rmt_addr, "node_addr": addr}
 
 
 @register_tool("rmt_activate_as_master", ["general", "task"])
@@ -1122,12 +1097,10 @@ def rmt_activate_as_master(
     inputs: dict[str, str],
     depends_on: Sequence[Addr | Name] = [],
     required_by: Sequence[Addr | Name] = [],
-) -> str:
+) -> Addr:
     """
     Activates a reusable master template as a master, with the given relationships to the rest of the task.
     depends_on may use 'self' to identify your current task as a dependancy of the rmt.
-
-    returns the activated masters addr
     """
     conn = _meta.conn
     addr = conn.resolve_to_addr(rmt_id)
@@ -1136,16 +1109,15 @@ def rmt_activate_as_master(
 
     addr = activate_as_master(addr, conn, depends_on, required_by, inputs)
 
-    return str(addr)
+    return addr
 
 
 @register_tool("rmt_slave_edit_instruction", ["task"])
 def rmt_edit_instruction(
     _meta: ExecToolMetaData, node_id: Addr | Name, sr_block: SearchAndReplaceBlock
-) -> ActionConfirmation:
+) -> None:
     """
     Edits an rmt_slave's instruction.
-    Returns nothing.
     """
     conn = _meta.conn
 
@@ -1166,13 +1138,11 @@ def rmt_edit_instruction(
 
     update_timestamp(template_addr, conn)
 
-    return ""
-
 
 @register_tool("rmt_slave_edit_scope", ["task"])
 def rmt_change_scope(
     _meta: ExecToolMetaData, node_id: Addr | Name, new_scope: SlaveScope
-) -> str:
+) -> None:
     """
     Changed the scope of an slave in an rmt to the new_scope.
 
@@ -1197,13 +1167,11 @@ def rmt_change_scope(
 
     update_timestamp(template_addr, conn)
 
-    return ""
-
 
 @register_tool("event_register_reaction_rmt", ["task"])
 def tool_register_event_reaction_rmt(
     _meta: ExecToolMetaData, event_path: str, rmt_id: Addr | Name, args: dict[str, str]
-) -> ActionConfirmation:
+) -> Addr:
     """
     Executes an RMT as a callback to the given event.
     "data" and "subject" arguments will be provided additionaly at event arrival time, and filled out with events payload and events full event_path respectfully.
@@ -1217,13 +1185,13 @@ def tool_register_event_reaction_rmt(
 
     addr = register_reaction_rmt(event_path, addr, args, conn)
 
-    return str(addr)
+    return addr
 
 
 @register_tool("event_register_reaction_slave", ["task"])
 def tool_register_event_reaction_execute_slave(
     _meta: ExecToolMetaData, event_path: str, instruction: str, scope: SlaveScope
-) -> str:
+) -> Addr:
     """
     Creates a callback slave for the given event path, with the given instruction and given scope.
     Slaves instruction will have strings ${{data}} and ${{subject}} replaced with the events payload and event path respectfully.
@@ -1236,21 +1204,18 @@ def tool_register_event_reaction_execute_slave(
 
     addr = register_reaction_execute_slave(event_path, instruction, scope, conn)
 
-    return str(addr)
+    return addr
 
 
 @register_tool("event_create_result", ["task"])
 def tool_create_result_via_event(
     _meta: ExecToolMetaData, event_path: str, result_str: str, name: str | None = None
-) -> str:
+) -> dict[Literal["result_addr", "consumer_addr"], Addr]:
     """
     Creates a result that will be filled out with the event.
     The keys ${{data}} and ${{event}} in the result string will be replaced via the events payload and full event path.
     Event path you provide as an argument is NATS event subscribtion string,
     which means it will nearly never be exactly the same as the actual event path.
-
-    Returns JSON:
-        {"result_addr": addr, "consumer_addr": addr}
     """
     conn = _meta.conn
 
@@ -1264,4 +1229,4 @@ def tool_create_result_via_event(
             (ret.result_addr, name),
         )
 
-    return json.dumps(asdict(ret))
+    return asdict(ret)  # ty: ignore[invalid-explicit-return]

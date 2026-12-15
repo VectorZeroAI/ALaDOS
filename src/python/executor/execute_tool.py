@@ -98,6 +98,10 @@ class ToolsManager:
 
     _instance = None
     _inited = False
+    cache: OrderedDict[ReferenceTo, CachedTool]
+    lock: RLock
+    names_lock: RLock
+    conn: Conn
 
     def __new__(cls, *args, **kwargs):
         if cls._instance is None:

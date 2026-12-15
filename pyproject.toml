@@ -40,4 +40,4 @@ torch = { index = "pytorch-cpu" }
 
 [tool.ty.environment]
 python-version = "3.14"
-python = "/data/data/com.termux/files/usr/bin/python"
+# python = "/data/data/com.termux/files/usr/bin/python"

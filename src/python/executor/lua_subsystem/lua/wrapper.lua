@@ -3,13 +3,14 @@ local M = {}
 ---@param f function
 ---@param f_name string
 ---@param env table
+---@param iteration number
 ---@return function
-M.alados_tool_wrap = function(f, f_name, env)
+M.alados_tool_wrap = function(f, f_name, env, iteration)
 	---@param args any[]
 	return function(args)
 		local success, result = xpcall(f, M.error_handler, args)
 		if not success then
-			return M.try_agentic_recover(result, args, f_name, env)
+			return M.try_agentic_recover(result, args, f_name, env, iteration)
 		end
 		return result
 	end
@@ -62,9 +63,14 @@ end
 ---@param args any[]
 ---@param f_name string
 ---@param scope table
+---@param iteration number
 ---@return any
-M.try_agentic_recover = function(original_err, args, f_name, scope)
+M.try_agentic_recover = function(original_err, args, f_name, scope, iteration)
 	local original_err_str = tostring(original_err)
+	if iteration >= 3 then -- TODO: Make this configurable Maybe even with a handler function
+		error("Agentic recovery failed because attempts budget exceeded. Last error: " .. original_err_str)
+	end
+
 	local prompt = M.construct_prompt(original_err, f_name, args, scope)
 
 	local recovery_code = M.llm_get_lua(prompt)
@@ -73,7 +79,7 @@ M.try_agentic_recover = function(original_err, args, f_name, scope)
 		error("recovery code loading failed with " .. err .. " original error = '" .. original_err_str .. "'")
 	end
 
-	return M.alados_tool_wrap(recovery_f, f_name, scope)(args)
+	return M.alados_tool_wrap(recovery_f, f_name, scope, iteration)(args)
 end
 
 return M

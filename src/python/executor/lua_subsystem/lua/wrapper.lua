@@ -1,5 +1,17 @@
 local M = {}
 
+---@param err string
+local function error_handler(err)
+	local traceback = debug.traceback()
+	return string.format(
+		[[
+        Traceback: "%s", Error: "%s"
+        ]],
+		traceback,
+		err
+	)
+end
+
 ---@param f function
 ---@param f_name string
 ---@param env table
@@ -11,7 +23,7 @@ M.alados_tool_wrap = function(f, f_name, env, iteration, cumulative_error)
 
 	---@param args any[]
 	return function(args)
-		local success, result = xpcall(f, M.error_handler, args)
+		local success, result = xpcall(f, error_handler, args)
 		if not success then
 			return M.try_agentic_recover(result, args, f_name, env, iteration, cumulative_error .. result)
 		end
@@ -23,18 +35,6 @@ end
 ---@return nil
 M.setup = function(llm_get_lua_function)
 	M.llm_get_lua = llm_get_lua_function
-end
-
----@param err string
-M.error_handler = function(err)
-	local traceback = debug.traceback()
-	return string.format(
-		[[
-        Traceback: "%s", Error: "%s"
-        ]],
-		traceback,
-		err
-	)
 end
 
 ---@param error_str string
@@ -58,7 +58,7 @@ end
 ---@param scope table
 ---@param cumulative_error string
 ---@return string
-M.construct_prompt = function(err, f_name, args, scope, cumulative_error)
+local function construct_prompt(err, f_name, args, scope, cumulative_error)
 	return string.format(
 		[[
         You encountered an error and have intercepted it in the call to the tool "%s".
@@ -92,7 +92,7 @@ M.try_agentic_recover = function(original_err, args, f_name, scope, iteration, c
 		error("Agentic recovery failed because attempts budget exceeded. Last error: " .. original_err_str)
 	end
 
-	local prompt = M.construct_prompt(original_err, f_name, args, scope, cumulative_error)
+	local prompt = construct_prompt(original_err, f_name, args, scope, cumulative_error)
 
 	local recovery_code = M.llm_get_lua(prompt)
 	local recovery_f, err = load(recovery_code, "recovery_code", "t", scope)

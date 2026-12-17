@@ -52,7 +52,7 @@ function Scope:setup(syscalls, syscalls_doc)
 		base_scope.syscall[name] = elem
 	end
 
-	base_scope.scope_doc = syscalls_doc
+	base_scope.syscall.scope_doc = syscalls_doc
 end
 
 ---@param scope table

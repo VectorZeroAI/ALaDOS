@@ -18,7 +18,6 @@ from collections.abc import Sequence
 from dataclasses import asdict
 from functools import partial
 from typing import Any, Literal, Never, get_args
-from uuid import uuid4
 
 import httpx
 import psycopg
@@ -52,12 +51,10 @@ from .cronjobs.parser import insert_cronjob
 from .cronjobs.types import Cronjob, CronjobActions
 from .embedder import embedder
 from .exceptions import ParadoxDetected
-from .execute_tool import register_tool
+from .execute_tool import ALL, register_tool
 from .types import ExecToolMetaData, SlaveScope
 
 ActionConfirmation = str
-
-ALL = str(uuid4())
 
 searcher_obj = SearxngSearcher()
 

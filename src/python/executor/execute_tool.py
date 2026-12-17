@@ -7,15 +7,16 @@ from tempfile import (
 )
 from threading import RLock
 from typing import Any, TypeVar
+from uuid import uuid4
 from warnings import deprecated
 
 from ..types import ReferenceTo, SysCall
 from ..utils.conn_factory import Conn, conn_factory
 from .types import CachedTool, FunctionLike
 
-type Scope = dict[str, Callable[..., Any]]
+Scope = dict[str, Callable[..., Any]]
 
-SYSCALL_REGISTRY: dict[str, Scope] = {}
+SYSCALL_REGISTRY: dict[str, Scope | Callable[..., Any]] = {}
 HEADERS_REGISTRY: dict[str, str] = {}
 
 TOOL_USAGE_INSTRUCTION = """
@@ -27,13 +28,24 @@ To use tools you output lua blocks in this format:
 The LAST block you write will be executed, and only the last.
 """
 
+ALL = uuid4()
+
 # HEADERS_REGISTRY["all"] = TOOL_USAGE_INSTRUCTION
 # TODO : Figure out how to inject tool usage instruction.
 # Propably move it to just be imported from here in context and then make context get it
 
 
-def _make_args_prefix(name, type) -> str:
-    return f"---@param {name} {type}"
+def _make_args_prefix(name: str, param: inspect.Parameter) -> str:
+    type = param.annotation
+    if type is inspect.Parameter.empty:
+        type = "any"
+    elif isinstance(param.annotation, str):
+        type = param.annotation
+    else:
+        type = getattr(param.annotation, "__name__", str(param.annotation))
+    optional = "?" if param.default is not inspect.Parameter.empty else ""
+
+    return f"---@param {name}{optional} {type}"
 
 
 def _construct_header(func: FunctionLike, scope: str, name: str | None = None) -> str:
@@ -48,7 +60,11 @@ def _construct_header(func: FunctionLike, scope: str, name: str | None = None) -
     return f"""
     {"--[[\n" + func.__doc__ + "\n--]]" if func.__doc__ is not None else ""}
     {args_string}
-    ---@return {signature.return_annotation}
+    ---@return {
+        signature.return_annotation
+        if signature.return_annotation is not inspect.Parameter.empty
+        else ""
+    }
     function {scope}.{name or func.__name__}({
         ", ".join(signature.parameters.keys())
     }) end
@@ -71,12 +87,20 @@ def register_tool(name: str | None = None, scopes: list[str] | None = None):
         scopes = ["general"]
 
     def decorator(func: FunctionLike[P, D, R]) -> FunctionLike[P, D, R]:
-
         for i in scopes:
             header = _construct_header(func, i, name)
             HEADERS_REGISTRY[i] = "\n\n".join([HEADERS_REGISTRY[i], header])
 
-            SYSCALL_REGISTRY[i][name or func.__name__] = func
+            if i == ALL:
+                SYSCALL_REGISTRY[name or func.__name__] = func
+                continue
+
+            scope = SYSCALL_REGISTRY[i]
+            # HACK: Workaround for ty failing to narrow on check on index.
+
+            if isinstance(scope, dict):
+                scope[name or func.__name__] = func
+
             # BUG : No tool names match because of header resolving hardcoded
             # VS Executor resolving the DB name
             # NOTE: Not applicable for the lua system

@@ -32,6 +32,9 @@ lua_wrapper_module = lua.eval(
 def setup() -> None:
     """
     Call the luas setups.
+
+    Syscalls doc lives in the syscall.scope_doc variable visible to every agent.
+    The actual standart library of scopes / tools lives inside the DB, as a shadow of the lua syscalls.
     """
     lua_scopes_module.setup(SYSCALL_REGISTRY, HEADERS_REGISTRY["all"])  # ty: ignore[missing-attribute]
     ## FIXME: Actual enforce the different builtin scopes

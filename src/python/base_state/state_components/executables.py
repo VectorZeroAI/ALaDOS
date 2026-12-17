@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Executables base state file, here all the executables in the base state belong.
 
@@ -10,9 +9,10 @@ Addresses should be negative, because they are system internal tools,
 and thus system internal addresses are used, and they are always negative integers.
 """
 
-from ..types import Executable
-from ..registry import register
 from pathlib import Path
+
+from ..registry import register
+from ..types import Executable
 
 register(
     Executable(

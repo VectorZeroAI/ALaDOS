@@ -1,11 +1,11 @@
-#!/usr/bin/env python3
 """
 The types for this subsystem.
 """
 
+from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field
-from typing import Any, Callable, Coroutine, Literal, TypeAlias, Union
 from pathlib import Path
+from typing import Any, Literal
 
 from nats.aio.client import Client
 from nats.aio.msg import Msg
@@ -151,16 +151,16 @@ class Scope:
     addr: int = field(default_factory=virtual_new_addr)
 
 
-Item: TypeAlias = Union[
-    Knowledge,
-    Executable,
-    Results,
-    Masters,
-    Slaves,
-    Cronjob,
-    Rmt,
-    EventConsumers,
-    CustomConsumer,
-    CustomListener,
-    Scope,
-]
+Item = (
+    Knowledge
+    | Executable
+    | Results
+    | Masters
+    | Slaves
+    | Cronjob
+    | Rmt
+    | EventConsumers
+    | CustomConsumer
+    | CustomListener
+    | Scope
+)

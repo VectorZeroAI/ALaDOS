@@ -100,7 +100,10 @@ def core(
     Further documentation of the states inlined as docstrings in the match statement.
     """
 
+    # TODO : Rewrite the entire checkpoint() thingy as a ContextVar and not other crap.
+
     def call_llm(str_instr: str, instr: Instr) -> tuple[str, State | None]:
+        # TODO : Use llm_interop, not this crap
         while True:
             try:
                 checkpoint()

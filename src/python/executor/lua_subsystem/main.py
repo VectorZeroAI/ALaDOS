@@ -35,6 +35,8 @@ def setup() -> None:
 
     Syscalls doc lives in the syscall.scope_doc variable visible to every agent.
     The actual standart library of scopes / tools lives inside the DB, as a shadow of the lua syscalls.
+
+    The llm_querry thingy registration to luaside shall be done by each core separately.
     """
     lua_scopes_module.setup(SYSCALL_REGISTRY, HEADERS_REGISTRY["all"])  # ty: ignore[missing-attribute]
     ## FIXME: Actual enforce the different builtin scopes
@@ -43,6 +45,7 @@ def setup() -> None:
 
 
 def load_scope(scope_addr: Addr, conn: Conn) -> LuaTable:
+    """Load scope from lua and return the Scope table object"""
     tool_addrs = fetch.tool_addrs(scope_addr, conn)
     tools_fetch = fetch.tools(tool_addrs, conn)
     doc = fetch.scope_doc(scope_addr, conn)
@@ -66,6 +69,8 @@ class ScopesStore:
 
     TODO: Repurpose logic from ToolManager in ..execute_tool.py
     """
+
+    # NOTE: This is pushed for LATER, for now we can just load scope per cycle
 
 
 def execute_lua_block(block: LuaBlock, scope: LuaTable) -> str:

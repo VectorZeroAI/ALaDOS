@@ -148,6 +148,7 @@ class CustomListener:
 @dataclass(slots=True)
 class Scope:
     name: str = field()
+    prompt: str | None = field(default=None)
     addr: int = field(default_factory=virtual_new_addr)
 
 

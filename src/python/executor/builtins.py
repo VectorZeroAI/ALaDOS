@@ -52,7 +52,7 @@ from .cronjobs.types import Cronjob, CronjobActions
 from .embedder import embedder
 from .exceptions import ParadoxDetected
 from .execute_tool import ALL, register_tool
-from .types import ExecToolMetaData, SlaveScope
+from .types import ExecToolMetaData
 
 ActionConfirmation = str
 

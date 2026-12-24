@@ -10,18 +10,41 @@ from typing import (
     Literal,
     Protocol,
     TypedDict,
+    TypeVar,
 )
 
 from nats.aio.client import Client
 from pydantic import JsonValue
 
 from ..types import Addr, ReferenceTo, SysCall, SyscallsQueue
-from ..utils.conn_factory import Conn
+from ..utils.conn_factory import Conn, conn_factory
 from ..utils.uqueue import Uqueue
 from .exceptions import ContextLimitExceededError, ParadoxDetected
 from .lua_subsystem.types import LuaBlock, LuaTable
 
 JsonSerializable = JsonValue
+
+
+def __getattr__(name):
+    if name == "SlaveScope":
+        return get_slave_scope()
+
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+TLiteral = TypeVar("TLiteral", bound=Literal)
+
+
+def get_slave_scope() -> type[TLiteral]:
+    with conn_factory() as conn:
+        fetch = conn.execute(
+            """
+        SELECT n.name, vo.description, s.addr
+        FROM scopes s
+            LEFT JOIN names n ON s.addr = n.addr
+            JOIN vector_ops vo ON s.addr = vo.addr
+            """
+        )
 
 
 class FunctionLike[P: Sequence, D: dict, R](Protocol):
